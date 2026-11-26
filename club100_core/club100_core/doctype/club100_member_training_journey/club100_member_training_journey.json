@@ -1,6 +1,6 @@
 {
  "actions": [],
- "autoname": "field:member",
+ "autoname": "hash",
  "creation": "2026-10-22 12:37:58.846081",
  "doctype": "DocType",
  "engine": "InnoDB",
@@ -25,8 +25,7 @@
    "in_list_view": 1,
    "label": "Member",
    "options": "Club100 Member",
-   "reqd": 1,
-   "unique": 1
+   "reqd": 1
   },
   {
    "fieldname": "program",

@@ -24,6 +24,8 @@ def _eligible(member, enrollment_id=None):
         memberships = [m for m in memberships if m.name == enrollment_id]
     if not memberships:
         frappe.throw("An active membership is required to start or change a training journey", frappe.PermissionError)
+    if not enrollment_id and len({(m.program, m.pricing_model) for m in memberships}) > 1:
+        frappe.throw("Select a membership", frappe.ValidationError)
     return memberships[0]
 
 
@@ -38,6 +40,8 @@ def _self_membership(member, enrollment_id=None):
             matches.append(row)
     if not matches:
         frappe.throw("An active Self membership is required", frappe.PermissionError)
+    if not enrollment_id and len({m.program for m in matches}) > 1:
+        frappe.throw("Select a Self membership", frappe.ValidationError)
     return matches[0]
 
 
@@ -59,7 +63,7 @@ def _self_schedule_position(doc):
         if frappe.db.get_value("Club100 Plan", enrollment.plan, "plan_code") != "self":
             continue
 
-        plan, cycle, content_ids, slots = _configuration(enrollment)
+        plan, slots = _configuration(enrollment)
         scheduled = _scheduled(
             enrollment,
             slots,
@@ -103,19 +107,40 @@ def _summary(doc):
     return result
 
 
-def _get(member):
-    if not frappe.db.exists("Club100 Member Training Journey", member):
+def _get(member, program=None, track="Standard"):
+    filters = {"member": member}
+    if program is not None:
+        filters.update(program=program, track=track)
+    names = frappe.get_all("Club100 Member Training Journey", filters=filters,
+                           pluck="name", limit_page_length=2)
+    if len(names) > 1:
+        frappe.throw("Select a membership to identify the training journey", frappe.ValidationError)
+    return frappe.get_doc("Club100 Member Training Journey", names[0]) if names else None
+
+
+def _for_membership(member, membership):
+    # Society progression remains cohort-owned, not an individual Standard journey.
+    if membership.member != member:
+        frappe.throw("Membership ownership mismatch", frappe.PermissionError)
+    if membership.pricing_model != "Online Plan":
         return None
-    return frappe.get_doc("Club100 Member Training Journey", member)
+    return _get(member, membership.program, "Standard")
+
+
+def _legacy_or_selected(member, enrollment_id=None):
+    if enrollment_id:
+        return _for_membership(member, _eligible(member, enrollment_id))
+    return _get(member)
 
 
 def _initialize(member, membership, level="L1"):
     if level not in LEVEL_NAMES:
         frappe.throw("Invalid fitness level", frappe.ValidationError)
-    curriculum = _resolve_curriculum(membership.program, level)
+    if membership.member != member or membership.pricing_model != "Online Plan":
+        frappe.throw("An eligible online membership is required", frappe.ValidationError)
     # A member row lock serializes initial creation and future edits.
     frappe.db.sql("SELECT name FROM `tabClub100 Member` WHERE name=%s FOR UPDATE", member)
-    existing = _get(member)
+    existing = _for_membership(member, membership)
     if existing:
         # A renewal must retain its fitness level, curriculum, and position.
         # Only move the provenance pointer once the new paid term is effective.
@@ -130,10 +155,11 @@ def _initialize(member, membership, level="L1"):
             last_start = (frappe.db.get_value(
                 "Club100 Enrollment", existing.last_enrollment, "start_date"
             ) if existing.last_enrollment else None)
-            if not last_start or getdate(membership.start_date) >= getdate(last_start):
+            if not last_start or getdate(membership.start_date) > getdate(last_start):
                 existing.last_enrollment = membership.name
                 existing.save(ignore_permissions=True)
         return existing
+    curriculum = _resolve_curriculum(membership.program, level)
     doc = frappe.get_doc({"doctype": "Club100 Member Training Journey", "member": member,
         "program": membership.program, "track": "Standard", "level_code": level,
         "curriculum": curriculum, "cycle_number": 1, "week_number": 1,
@@ -143,9 +169,9 @@ def _initialize(member, membership, level="L1"):
 
 
 @frappe.whitelist(methods=["GET"])
-def my_training_journey():
+def my_training_journey(enrollment_id=None):
     member = _get_current_member()
-    doc = _get(member.name)
+    doc = _legacy_or_selected(member.name, enrollment_id)
     return {"journey": _summary(doc) if doc else None}
 
 
@@ -165,13 +191,13 @@ def trainer_start_training_journey(member_id, enrollment_id=None):
     return {"journey": _summary(doc)}
 
 
-def _change_level(member, level_code, source, reason=None, expected_modified=None):
+def _change_level(member, level_code, source, reason=None, expected_modified=None, membership=None):
     if level_code not in LEVEL_NAMES:
         frappe.throw("Invalid level", frappe.ValidationError)
     if not expected_modified:
         frappe.throw("Current journey version is required. Refresh and retry.", frappe.ValidationError)
     frappe.db.sql("SELECT name FROM `tabClub100 Member` WHERE name=%s FOR UPDATE", member)
-    doc = _get(member)
+    doc = _for_membership(member, membership) if membership else _get(member)
     if not doc:
         frappe.throw("Training journey has not been started", frappe.ValidationError)
     if str(doc.modified) != str(expected_modified):
@@ -199,22 +225,22 @@ def _change_level(member, level_code, source, reason=None, expected_modified=Non
 @frappe.whitelist(methods=["POST"])
 def change_my_training_level(level_code, expected_modified, reason=None, enrollment_id=None):
     member = _get_current_member()
-    _self_membership(member.name, enrollment_id)
-    return _change_level(member.name, level_code, "Member", reason, expected_modified)
+    membership = _self_membership(member.name, enrollment_id)
+    return _change_level(member.name, level_code, "Member", reason, expected_modified, membership)
 
 
 @frappe.whitelist(methods=["POST"])
 def trainer_change_training_level(member_id, level_code, expected_modified, reason=None, enrollment_id=None):
     _require_trainer()
-    _eligible(member_id, enrollment_id)
-    return _change_level(member_id, level_code, "Trainer", reason, expected_modified)
+    membership = _eligible(member_id, enrollment_id)
+    return _change_level(member_id, level_code, "Trainer", reason, expected_modified, membership)
 
 
 @frappe.whitelist(methods=["GET"])
-def trainer_training_journey(member_id):
+def trainer_training_journey(member_id, enrollment_id=None):
     _require_trainer()
-    _eligible(member_id)
-    doc = _get(member_id)
+    _eligible(member_id, enrollment_id)
+    doc = _legacy_or_selected(member_id, enrollment_id)
     return {"journey": _summary(doc) if doc else None}
 
 

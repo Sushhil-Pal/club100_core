@@ -14,7 +14,7 @@ from club100_core.curriculum.preview import SESSION_FIELDS
 def self_curriculum_context(enrollment):
     """Return a preloaded snapshot; never creates journeys or updates position."""
     journey_name = frappe.db.get_value(
-        "Club100 Member Training Journey", {"member": enrollment.member}, "name"
+        "Club100 Member Training Journey", {"member": enrollment.member, "program": enrollment.program, "track": "Standard"}, "name"
     ) if getattr(enrollment, "member", None) else None
     if not journey_name:
         return None
@@ -37,7 +37,7 @@ def self_curriculum_context(enrollment):
             return None
         curricula[code] = (name, rows)
     changes = frappe.get_all("Club100 Training Level Change",
-        filters={"member": journey.member},
+        filters={"journey": journey.name},
         fields=["previous_level", "new_level", "effective_on"],
         order_by="effective_on asc, creation asc")
     return {"journey": journey, "curricula": curricula, "changes": changes,

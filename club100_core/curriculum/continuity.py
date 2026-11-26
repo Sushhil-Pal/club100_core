@@ -12,7 +12,7 @@ def check_self_continuity(enrollment_id):
     if not row.plan or frappe.db.get_value("Club100 Plan", row.plan, "plan_code") != "self":
         frappe.throw("Not a Self enrollment", frappe.ValidationError)
     offset = previous_self_slot_count(row)
-    journey = frappe.db.get_value("Club100 Member Training Journey", row.member,
+    journey = frappe.db.get_value("Club100 Member Training Journey", {"member": row.member, "program": row.program, "track": "Standard"},
                                   ["name", "level_code", "program"], as_dict=True)
     return {"enrollment": row.name, "priorScheduledSlots": offset,
             "nextCycle": offset // 48 + 1, "nextWeek": (offset % 48) // 4 + 1,

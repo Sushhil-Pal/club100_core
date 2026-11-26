@@ -16,8 +16,8 @@ SESSION_FIELDS = (
 )
 
 
-def _preview(member_id):
-    journey = journey_service._get(member_id)
+def _preview(member_id, membership):
+    journey = journey_service._for_membership(member_id, membership)
     if not journey:
         return {"journey": None, "session": None}
     curriculum = frappe.get_doc("Club100 Program Curriculum", journey.curriculum)
@@ -46,16 +46,16 @@ def _preview(member_id):
 def my_next_curriculum_workout(enrollment_id=None):
     """Preview the current curriculum slot for the authenticated Self member."""
     member = _get_current_member()
-    journey_service._self_membership(member.name, enrollment_id)
-    return _preview(member.name)
+    membership = journey_service._self_membership(member.name, enrollment_id)
+    return _preview(member.name, membership)
 
 
 @frappe.whitelist(methods=["GET"])
 def trainer_next_curriculum_workout(member_id, enrollment_id=None):
     """Preview the current curriculum slot for a trainer and eligible member."""
     _require_trainer()
-    journey_service._eligible(member_id, enrollment_id)
-    return _preview(member_id)
+    membership = journey_service._eligible(member_id, enrollment_id)
+    return _preview(member_id, membership)
 
 
 def verify_curriculum_positions():

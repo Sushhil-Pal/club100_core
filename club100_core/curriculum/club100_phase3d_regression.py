@@ -27,7 +27,7 @@ def _check(name, fn, outcomes):
 
 def _position_projection():
     import club100_core.curriculum.journey as journey
-    doc = frappe.get_doc('Club100 Member Training Journey', MEMBER)
+    doc = journey._get(MEMBER, 'Everyday Fitness', 'Standard')
     assert doc.program == 'Everyday Fitness' and doc.level_code == 'L1'
     baseline = str(doc.modified)
     expected = [
@@ -42,7 +42,7 @@ def _position_projection():
         assert got == target, (timepoint, got, target)
         assert result['levelCode'] == 'L1'
         assert result.get('positionSource') == 'SelfSchedule'
-    assert str(frappe.get_doc('Club100 Member Training Journey', MEMBER).modified) == baseline
+    assert str(journey._get(MEMBER, 'Everyday Fitness', 'Standard').modified) == baseline
     return 'Week 3 sessions 1→2; journey record unchanged'
 
 
