@@ -23,7 +23,15 @@
   "standard_price",
   "description",
   "publish_to_app",
-  "status"
+  "status",
+  "storefront_section",
+  "storefront_category",
+  "storefront_summary",
+  "storefront_image",
+  "storefront_benefits",
+  "storefront_display_order",
+  "storefront_about",
+  "storefront_audience"
  ],
  "fields": [
   {
@@ -135,12 +143,57 @@
    "label": "Status",
    "options": "Draft\nActive\nInactive",
    "reqd": 1
+  },
+  {
+   "fieldname": "storefront_section",
+   "fieldtype": "Section Break",
+   "label": "Explore Storefront"
+  },
+  {
+   "fieldname": "storefront_category",
+   "fieldtype": "Select",
+   "label": "Storefront Category",
+   "options": "\nFitness\nWellness\nWomen Care\nOther"
+  },
+  {
+   "fieldname": "storefront_summary",
+   "fieldtype": "Small Text",
+   "label": "Storefront Summary",
+   "description": "Short public-facing program description for Explore."
+  },
+  {
+   "fieldname": "storefront_image",
+   "fieldtype": "Attach Image",
+   "label": "Storefront Image",
+   "description": "Use a public image attachment. Private files are not exposed."
+  },
+  {
+   "fieldname": "storefront_benefits",
+   "fieldtype": "Small Text",
+   "label": "Storefront Benefits",
+   "description": "Public-facing benefits, one per line. Used for future program details."
+  },
+  {
+   "fieldname": "storefront_display_order",
+   "fieldtype": "Int",
+   "label": "Storefront Display Order",
+   "description": "Lower positive numbers appear first; zero uses the default order."
+  },
+  {
+   "fieldname": "storefront_about",
+   "fieldtype": "Small Text",
+   "label": "About the Program"
+  },
+  {
+   "fieldname": "storefront_audience",
+   "fieldtype": "Small Text",
+   "label": "Who Is It For?"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-05 10:52:00.949034",
+ "modified": "2026-11-27 22:55:00.000000",
  "modified_by": "Administrator",
  "module": "Club100 Core",
  "name": "Club100 Program",
