@@ -24,10 +24,10 @@ def checkout_quote(program=None, duration_months=None):
 
 @frappe.whitelist(methods=['POST'])
 def create_hybrid_checkout(program=None, duration_months=None,
-                           promotion_discount='0', wallet_amount='0'):
+                           promotion_discount='0', wallet_amount='0', quotation_confirmation=None):
     _member_auth()
     return hybrid_runtime.create(program, cint(duration_months),
-                                 promotion_discount, wallet_amount)
+                                 promotion_discount, wallet_amount, quotation_confirmation)
 
 
 @frappe.whitelist(methods=['POST'])

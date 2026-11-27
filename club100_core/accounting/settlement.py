@@ -186,12 +186,26 @@ def _reservation_allocations(enrollment):
     return allocations
 
 
-def _enrollment(name):
-    doc = frappe.get_doc('Club100 Enrollment', str(name or '').strip())
-    if (doc.website_source != 'PWA Commerce' or doc.pricing_model != 'Online Plan'
-            or cint(doc.is_trial) or doc.payment_status != 'Paid' or not doc.member
-            or doc.status not in ('Scheduled', 'Active', 'Completed')):
-        raise ValueError('Only fully paid, nontrial PWA Commerce memberships can be invoiced')
+def commercial_contract_for_enrollment(doc):
+    """Read and validate an existing frozen commercial contract; no master lookup.
+
+    Only an absent/empty field is legacy. A malformed or unsupported contract
+    must fail, never fall back to mutable master pricing.
+    """
+    from club100_core.api.commercial_snapshot import FIELD, validate
+    raw = doc.get(FIELD)
+    return validate(doc, raw) if raw else None
+
+
+def validate_membership_price(doc):
+    """Validate frozen V1 prices, or the original static legacy price contract.
+
+    Keep enrollment._get_price as the legacy static matrix during MP-2E4;
+    new checkout paths must instead call the ERP offering resolver.
+    """
+    contract = commercial_contract_for_enrollment(doc)
+    if contract is not None:
+        return contract
     from club100_core.api.enrollment import _get_price
 
     plan_code = frappe.db.get_value('Club100 Plan', doc.plan, 'plan_code')
@@ -204,6 +218,34 @@ def _enrollment(name):
     if (money(doc.monthly_equivalent) != money(expected['monthly_equivalent'])
             or money(doc.amount_payable) != money(expected['amount_payable'])):
         raise ValueError('Membership does not match authoritative server pricing')
+    return None
+
+
+def membership_item_for_enrollment(doc):
+    """Invoice using the frozen Item, never a newly selected master Item.
+
+    Item must still be invoiceable in ERPNext; disabled/deleted Items fail
+    closed for finance review, not substitution. Legacy rows have no frozen Item.
+    """
+    contract = commercial_contract_for_enrollment(doc)
+    if contract is not None:
+        return validate_membership_item(contract['billing_item'])
+    return membership_item_for_plan(doc.get('plan'))
+
+
+def _enrollment(name):
+    doc = frappe.get_doc('Club100 Enrollment', str(name or '').strip())
+    if doc.website_source == 'Website':
+        if not (getattr(frappe.flags, 'club100_verified_checkout_post', False)
+                and getattr(frappe.flags, 'club100_website_verified_post', False)):
+            raise ValueError('Website posting requires explicit verified checkout context')
+        from club100_core.accounting.website_accounting import validate_candidate
+        validate_candidate(doc)
+    if (doc.website_source not in ('PWA Commerce', 'Website') or doc.pricing_model != 'Online Plan'
+            or cint(doc.is_trial) or doc.payment_status != 'Paid' or not doc.member
+            or doc.status not in ('Scheduled', 'Active', 'Completed')):
+        raise ValueError('Only fully paid, nontrial PWA Commerce memberships can be invoiced')
+    validate_membership_price(doc)
     if doc.payment_gateway == 'Razorpay':
         if (not str(doc.payment_id or '').startswith('pay_')
                 or not cint(doc.get('razorpay_capture_verified'))):
@@ -241,7 +283,7 @@ def preview_one(enrollment_id):
     try:
         from club100_core.accounting.billing_customer import require_existing_for_member
         cfg['customer'] = require_existing_for_member(enrollment.member, cfg['company'])
-        cfg['item'] = membership_item_for_plan(enrollment.plan)
+        cfg['item'] = membership_item_for_enrollment(enrollment)
         taxes = _ready(cfg, fin['sources'], fin['gateway'])
         _require_wallet_liability_backing(cfg, fin['sources'], allocations)
     except Exception as exc:
@@ -380,8 +422,12 @@ def post_one(enrollment_id, commit=True):
     financial, allocs = _financial_plan(doc)
     cfg = _config()
     from club100_core.accounting.billing_customer import require_existing_for_member
-    cfg['customer'] = require_existing_for_member(doc.member, cfg['company'])
-    cfg['item'] = membership_item_for_plan(doc.plan)
+    if doc.website_source == 'Website':
+        from club100_core.accounting.website_accounting import prepare_customer
+        cfg['customer'] = prepare_customer(doc)
+    else:
+        cfg['customer'] = require_existing_for_member(doc.member, cfg['company'])
+    cfg['item'] = membership_item_for_enrollment(doc)
     taxes = _ready(cfg, financial['sources'], financial['gateway'])
     # Serialize GL liability postings across members sharing a common source account.
     for liability_account in sorted({cfg[source] for source in financial['sources']}):

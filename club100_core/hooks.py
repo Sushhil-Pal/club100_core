@@ -264,6 +264,7 @@ app_license = "mit"
 
 scheduler_events = {
     "daily": [
+        "club100_core.api.membership_lifecycle.expire_due_memberships",
         "club100_core.api.commerce_checkout.activate_due_memberships",
         "club100_core.referrals.settlement.scheduled_mature_referral_rewards",
     ],

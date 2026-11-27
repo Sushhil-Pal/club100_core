@@ -1,8 +1,12 @@
 """Authenticated Self commerce checkout: backend-owned pricing and entitlement dates."""
 import frappe
-from frappe.utils import add_days, getdate, nowdate, cint
+import hashlib
+import hmac
+import json
+from frappe.utils import add_days, add_months, getdate, nowdate, cint
 from club100_core.api.member import _get_current_member
-from club100_core.api.enrollment import _get_price, create_payment_order, verify_payment
+from club100_core.api.enrollment import create_payment_order, verify_payment
+from club100_core.api.program_pricing import resolve_checkout, require_eligibility, has_paid_membership
 from club100_core.wallet import checkout as wallet_checkout
 from club100_core.wallet.checkout_math import split_total
 from club100_core.wallet.logic import money
@@ -34,10 +38,10 @@ def _online_plan(plan_key="self"):
     return plan
 
 
-def _require_plan_billing_item(plan_name):
-    # Run before creating any new payment order or capturing wallet-only tender.
-    from club100_core.accounting.settlement import membership_item_for_plan
-    return membership_item_for_plan(plan_name)
+def _require_enrollment_billing_item(enrollment_id):
+    # Pending V1 orders retain their original Item, not today's Plan Item.
+    from club100_core.accounting.settlement import membership_item_for_enrollment
+    return membership_item_for_enrollment(frappe.get_doc("Club100 Enrollment", enrollment_id))
 
 
 def _self_plan():
@@ -50,7 +54,6 @@ def _quote(member, program, months, plan_key="self"):
         frappe.throw("Select a valid Club100 fitness program.")
     plan_key = str(plan_key or "self").strip().lower()
     plan = _online_plan(plan_key)
-    _require_plan_billing_item(plan)
 
     # Self requires an active Standard/Core curriculum.
     # Trainer-led plans have separate delivery prerequisites.
@@ -58,8 +61,7 @@ def _quote(member, program, months, plan_key="self"):
         "program": program, "track": "Standard", "level_code": "L1", "active": 1,
     }):
         frappe.throw("Self checkout is unavailable for this program: configure an active Standard/Core curriculum first.")
-    months = cint(months)
-    price = _get_price(plan_key, months)
+    price = resolve_checkout(program, plan, months)
     today = getdate(nowdate())
     trials = (frappe.get_all("Club100 Enrollment", filters={"member": member.name,
          "program": program, "is_trial": 1}, fields=["name","end_date"], order_by="creation desc",limit=1)
@@ -92,8 +94,39 @@ def _quote(member, program, months, plan_key="self"):
         frappe.throw("Multiple active memberships found. Resolve overlapping memberships before renewal.")
     if active_paid:
         start = max(getdate(start), add_days(getdate(active_paid[0].end_date), 1))
+    renewal = has_paid_membership(member.name, program, plan)
+    require_eligibility(price, "app", renewal=renewal)
     return {"program":program,"plan":plan,"plan_key":plan_key,
-            "start":start,"trial":trial,"price":price}
+            "start":start,"trial":trial,"price":price,
+            "renewal":bool(renewal),
+            "current_end":str(active_paid[0].end_date) if active_paid else None}
+
+
+QUOTE_CHANGED = "Your membership quotation has changed. Please review the updated price before paying."
+
+
+def quotation_confirmation(member, data):
+    """Comparison fingerprint, not a payment credential or authorization token.
+
+    Bind the displayed commercial terms to the server-owned member and quote.
+    Master audit timestamps are intentionally excluded: only material terms matter.
+    """
+    contract = data["price"]["commercial_contract"]
+    terms = {key: contract[key] for key in (
+        "program", "plan", "plan_code", "duration_months", "currency",
+        "monthly_equivalent", "amount_payable", "billing_item",
+    )}
+    terms.update(member=member.name, purchase_type="renewal" if data["renewal"] else "new",
+                 start=str(data["start"]) if data["plan_key"] == "self" else None,
+                 current_end=data["current_end"])
+    payload = json.dumps(terms, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def require_quotation_confirmation(member, data, confirmation):
+    expected = quotation_confirmation(member, data)
+    if not isinstance(confirmation, str) or not confirmation.isascii() or not hmac.compare_digest(confirmation, expected):
+        frappe.throw(QUOTE_CHANGED)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -106,7 +139,12 @@ def checkout_quote(program=None, duration_months=None, plan_key="self"):
        "monthlyEquivalent":data["price"]["monthly_equivalent"],
        "amountPayable":data["price"]["amount_payable"],"currency":"INR",
        "paidStartDate":(str(data['start']) if data['plan_key']=='self' else None),
+       "paidEndDate":str(add_days(add_months(data["start"], cint(duration_months)), -1)) if data["plan_key"] == "self" else None,
+       "purchaseType":"renewal" if data["renewal"] else "new",
+       "currentMembershipEndDate":data["current_end"],
+       "validityStartsAfterOnboarding":data["plan_key"] != "self",
        "trialEnrollmentId":data["trial"].name if data["trial"] else None,
+       "quotationConfirmation":quotation_confirmation(member, data),
        "wallet": wallet_checkout.preview(member.name, data["price"]["amount_payable"])}
 
 
@@ -161,7 +199,7 @@ def resume_member_checkout(enrollment_id=None):
     from club100_core.accounting.settlement import _config
     ensure_customer_for_member(member.name, _config()['company'])
     # A pending order must not be resumed under an invalid/missing billing Item.
-    _require_plan_billing_item(frappe.db.get_value('Club100 Enrollment', str(enrollment_id), 'plan'))
+    _require_enrollment_billing_item(str(enrollment_id))
     row_wallet = frappe.db.get_value("Club100 Enrollment", str(enrollment_id), "wallet_settlement_status")
     if row_wallet == "Review":
         frappe.throw("Captured payment requires manual wallet settlement review. Do not retry.")
@@ -171,17 +209,15 @@ def resume_member_checkout(enrollment_id=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_member_checkout(program=None, duration_months=None, wallet_amount=None, plan_key="self"):
+def create_member_checkout(program=None, duration_months=None, wallet_amount=None, plan_key="self", quotation_confirmation=None):
     member = _member_locked()
     # Billing party must exist before creating a gateway order or wallet-only receipt.
     from club100_core.accounting.billing_customer import ensure_customer_for_member
     from club100_core.accounting.settlement import _config
-    ensure_customer_for_member(member.name, _config()['company'])
     requested = money(wallet_amount or 0)
     if requested > 0:
         wallet_checkout.require_enabled()
     plan = _online_plan(plan_key)
-    _require_plan_billing_item(plan)
     pending = frappe.get_all("Club100 Enrollment", filters={
         "member":member.name,"program":str(program or ""),"plan":plan,
         "website_source":"PWA Commerce", "is_trial":0,
@@ -198,15 +234,20 @@ def create_member_checkout(program=None, duration_months=None, wallet_amount=Non
         existing_wallet = money(frappe.db.get_value("Club100 Enrollment",old.name,"wallet_applied_amount") or 0)
         if requested != existing_wallet:
             frappe.throw("Existing checkout tender differs. Resume the original order or contact support.")
+        ensure_customer_for_member(member.name, _config()["company"])
+        _require_enrollment_billing_item(old.name)
         order=create_payment_order(old.name,old.mobile,old.email)
         return {**order,"paidStartDate":str(old.start_date),
             "durationMonths":cint(old.membership_duration_months),"program":program}
     data = _quote(member,program,duration_months,plan_key)
+    require_quotation_confirmation(member, data, quotation_confirmation)
+    ensure_customer_for_member(member.name, _config()["company"])
     price = data["price"]
     # This record is the durable checkout/order receipt. It has no entitlement
     # while Registered / Pending, and cannot be made Active until paid.
-    enrollment = frappe.get_doc({
-      "doctype":"Club100 Enrollment","member":member.name,
+    enrollment = frappe.new_doc("Club100 Enrollment")
+    enrollment.update({
+      "member":member.name,
       "full_name":member.full_name or member.name,
       "mobile":member.mobile,"email":member.email,
       "program":data["program"],"plan":data["plan"],
@@ -219,6 +260,8 @@ def create_member_checkout(program=None, duration_months=None, wallet_amount=Non
       "website_source":"PWA Commerce",
       "origin_trial_enrollment":data["trial"].name if data["trial"] else None,
     })
+    from club100_core.api.commercial_snapshot import attach_resolved
+    attach_resolved(enrollment, price)
     enrollment.insert(ignore_permissions=True)
     if requested > 0:
         wallet_checkout.attach_reservation(enrollment, requested)
@@ -255,7 +298,7 @@ def activate_due_memberships():
     today = getdate(nowdate())
     names = frappe.get_all("Club100 Enrollment", filters={
         "status": "Scheduled", "payment_status": "Paid",
-        "website_source": "PWA Commerce", "start_date": ["<=", today],
+        "website_source": ["in", ["PWA Commerce", "Website"]], "start_date": ["<=", today],
     }, pluck="name", order_by="start_date asc, creation asc", limit_page_length=500)
     count = 0
     for name in names:
@@ -267,10 +310,21 @@ def activate_due_memberships():
         frappe.db.sql("SELECT name FROM `tabClub100 Enrollment` WHERE name=%s FOR UPDATE", name)
         doc = frappe.get_doc("Club100 Enrollment", name)
         if (doc.status != "Scheduled" or doc.payment_status != "Paid"
-                or doc.website_source != "PWA Commerce"
+                or doc.website_source not in ("PWA Commerce", "Website")
                 or not doc.start_date or getdate(doc.start_date) > today):
             continue
         code = frappe.db.get_value('Club100 Plan', doc.plan, 'plan_code') if doc.plan else None
+        if doc.website_source == 'Website':
+            if (doc.pricing_model != 'Online Plan' or cint(doc.is_trial)
+                    or code not in ('group', 'group-plus', 'focus', 'coach')
+                    or not doc.get('commercial_snapshot_json') or not doc.sales_invoice):
+                continue
+            mapping = frappe.db.get_value('Club100 Membership Accounting', {'enrollment': doc.name},
+                                           ['status', 'sales_invoice'], as_dict=True)
+            if (not mapping or mapping.status != 'Posted' or mapping.sales_invoice != doc.sales_invoice
+                    or frappe.db.get_value('Sales Invoice', doc.sales_invoice, 'docstatus') != 1
+                    or abs(float(frappe.db.get_value('Sales Invoice', doc.sales_invoice, 'outstanding_amount') or 0)) > .001):
+                continue
         if code in ('group', 'group-plus', 'focus', 'coach'):
             if (doc.get('training_onboarding_status') != 'Completed'
                     or not doc.cohort or not doc.end_date):

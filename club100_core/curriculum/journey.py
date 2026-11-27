@@ -63,6 +63,15 @@ def _self_schedule_position(doc):
         if frappe.db.get_value("Club100 Plan", enrollment.plan, "plan_code") != "self":
             continue
 
+        # A newly purchased Self membership may not have chosen its schedule yet.
+        # Journey metadata and level changes do not require workout slots.
+        if not frappe.db.exists("Club100 Self Workout Slot", {
+            "parent": enrollment.name,
+            "parenttype": "Club100 Enrollment",
+            "parentfield": "self_workout_slots",
+        }):
+            continue
+
         plan, slots = _configuration(enrollment)
         scheduled = _scheduled(
             enrollment,

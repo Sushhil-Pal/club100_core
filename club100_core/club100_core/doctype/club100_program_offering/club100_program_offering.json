@@ -1,0 +1,106 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Program Offering",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "field_order": [
+    "program",
+    "plan",
+    "offering_key",
+    "pricing_method",
+    "duration_prices",
+    "billing_item",
+    "publish_to_website",
+    "publish_to_app",
+    "accept_new_purchases",
+    "accept_renewals"
+  ],
+  "fields": [
+    {
+      "fieldname": "program",
+      "fieldtype": "Link",
+      "label": "Program",
+      "options": "Club100 Program",
+      "reqd": 1,
+      "in_list_view": 1,
+      "set_only_once": 1
+    },
+    {
+      "fieldname": "plan",
+      "fieldtype": "Link",
+      "label": "Plan",
+      "options": "Club100 Plan",
+      "reqd": 1,
+      "in_list_view": 1,
+      "set_only_once": 1
+    },
+    {
+      "fieldname": "offering_key",
+      "fieldtype": "Data",
+      "label": "Identity Key",
+      "hidden": 1,
+      "read_only": 1,
+      "unique": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "pricing_method",
+      "fieldtype": "Select",
+      "label": "Pricing Method",
+      "options": "Default Plan Pricing\nCustom Pricing",
+      "default": "Default Plan Pricing",
+      "reqd": 1
+    },
+    {
+      "fieldname": "duration_prices",
+      "fieldtype": "Table",
+      "label": "Custom Duration Prices",
+      "options": "Club100 Duration Price",
+      "depends_on": "eval:doc.pricing_method==\"Custom Pricing\""
+    },
+    {
+      "fieldname": "billing_item",
+      "fieldtype": "Link",
+      "label": "Billing Item Override",
+      "options": "Item",
+      "description": "Leave empty to inherit Plan membership Item."
+    },
+    {
+      "fieldname": "publish_to_website",
+      "fieldtype": "Check",
+      "label": "Publish to Website",
+      "default": "0"
+    },
+    {
+      "fieldname": "publish_to_app",
+      "fieldtype": "Check",
+      "label": "Publish to PWA",
+      "default": "0"
+    },
+    {
+      "fieldname": "accept_new_purchases",
+      "fieldtype": "Check",
+      "label": "Accept New Purchases",
+      "default": "0"
+    },
+    {
+      "fieldname": "accept_renewals",
+      "fieldtype": "Check",
+      "label": "Accept Renewals",
+      "default": "0"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    }
+  ],
+  "autoname": "hash",
+  "allow_rename": 0
+}

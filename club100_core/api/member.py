@@ -303,7 +303,7 @@ def _get_self_assessment_membership(member, enrollment_id=None):
             # Scheduled Self/other memberships remain ineligible here.
             if not (
                 enrollment.payment_status == "Paid"
-                and enrollment.website_source == "PWA Commerce"
+                and enrollment.website_source in ("PWA Commerce", "Website")
                 and enrollment.pricing_model == "Online Plan"
                 and enrollment.training_onboarding_status in
                     ("Pending", "In Progress", "Completed")

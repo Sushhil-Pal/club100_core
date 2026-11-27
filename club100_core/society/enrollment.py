@@ -1,7 +1,7 @@
 import re
 
 import frappe
-from frappe.utils import add_days, add_to_date, cint, get_datetime, now_datetime, nowdate
+from frappe.utils import add_days, add_to_date, cint, get_datetime, getdate, now_datetime, nowdate
 
 from club100_core.society.service import (
     clean_text,
@@ -376,7 +376,8 @@ def count_occupied_society_seats(
     """
     Count seats that are genuinely occupied.
 
-    Active / On Hold members always occupy a seat.
+    Active members occupy a seat through their inclusive end date.
+    Scheduled and On Hold seats remain reserved.
 
     A Registered + Pending Society enrollment occupies a seat only during
     its short payment reservation window. This prevents abandoned payment
@@ -393,6 +394,7 @@ def count_occupied_society_seats(
                 "in",
                 [
                     "Registered",
+                    "Scheduled",
                     "Active",
                     "On Hold",
                 ],
@@ -404,9 +406,11 @@ def count_occupied_society_seats(
             "status",
             "payment_status",
             "creation",
+            "end_date",
         ],
     )
 
+    today = getdate(nowdate())
     occupied = 0
 
     for row in rows:
@@ -417,10 +421,12 @@ def count_occupied_society_seats(
         ):
             continue
 
-        if row.status in (
-            "Active",
-            "On Hold",
-        ):
+        if row.status == "Active":
+            if not row.end_date or getdate(row.end_date) >= today:
+                occupied += 1
+            continue
+
+        if row.status in ("On Hold", "Scheduled"):
             occupied += 1
             continue
 
@@ -665,23 +671,15 @@ def create_pending_society_enrollment(
     )
 
     if member_name:
-        active = frappe.db.exists(
+        existing_memberships = frappe.get_all(
             "Club100 Enrollment",
-            {
-                "member": member_name,
-                "program": cohort.program,
-                "status": [
-                    "in",
-                    [
-                        "Registered",
-                        "Active",
-                        "On Hold",
-                    ],
-                ],
-            },
+            filters={"member": member_name, "program": cohort.program,
+                     "status": ["in", ["Registered", "Active", "On Hold"]]},
+            fields=["status", "end_date"],
         )
-
-        if active:
+        today = getdate(nowdate())
+        if any(row.status != "Active" or not row.end_date
+               or getdate(row.end_date) >= today for row in existing_memberships):
             frappe.throw(
                 "You already have an active Club100 enrollment "
                 "for this program."

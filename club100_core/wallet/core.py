@@ -143,7 +143,7 @@ def wallet_balance(member, as_of=None):
         "by_source": {key: str(totals[key] if wallet and wallet.status == "Active" else Decimal("0.00")) for key in ("Corporate", "Referral", "Promotion")},
         "expired_unspent": str(expired), "future_unvested": str(future),
         "grants": sorted(grants, key=spend_order_key),
-        "note": "Ledger-derived balance minus active reservations; checkout remains disabled.",
+        "note": "Ledger-derived balance minus active reservations.",
     }
 
 

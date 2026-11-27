@@ -7,7 +7,7 @@ def my_purchases():
     member = _get_current_member()
     rows = frappe.get_all(
         "Club100 Enrollment",
-        filters={"member": member.name, "website_source": "PWA Commerce", "is_trial": 0},
+        filters={"member": member.name, "website_source": ["in", ["PWA Commerce", "Website"]], "pricing_model": "Online Plan", "is_trial": 0},
         fields=["name", "program", "plan", "status", "payment_status",
                 "membership_duration_months", "amount_payable", "start_date",
                 "end_date", "origin_trial_enrollment", "creation"],

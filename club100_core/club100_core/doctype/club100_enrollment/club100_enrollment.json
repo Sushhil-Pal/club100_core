@@ -25,6 +25,7 @@
   "society_pricing_tier_snapshot",
   "society_pricing_member_count_snapshot",
   "pricing_snapshot_on",
+  "commercial_snapshot_json",
   "training_onboarding_status",
   "training_onboarding_completed_on",
   "cohort",
@@ -390,6 +391,15 @@
    "fieldtype": "Datetime",
    "label": "Training Onboarding Completed On",
    "read_only": 1
+  },
+  {
+   "fieldname": "commercial_snapshot_json",
+   "fieldtype": "Long Text",
+   "label": "Commercial Snapshot (Internal)",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "Versioned server-generated online purchase contract."
   }
  ],
  "grid_page_length": 50,

@@ -60,7 +60,7 @@ def _accounting_system_user():
             frappe.local.form_dict = previous_form_dict
 
 
-def post_verified(enrollment_id):
+def post_verified(enrollment_id, *, website_verified=False):
     """Invoice + matching settlement in the SAME transaction as entitlement.
 
     Called after the enrollment is marked Paid and status Active/Scheduled by
@@ -70,7 +70,12 @@ def post_verified(enrollment_id):
     from club100_core.accounting.settlement import post_one
     with _trusted_post():
         with _accounting_system_user():
-            return post_one(enrollment_id, commit=False)
+            previous = getattr(frappe.flags, 'club100_website_verified_post', False)
+            frappe.flags.club100_website_verified_post = bool(website_verified)
+            try:
+                return post_one(enrollment_id, commit=False)
+            finally:
+                frappe.flags.club100_website_verified_post = previous
 
 
 def _save_captured_manual_review(enrollment_id, payment_id, reason):
@@ -100,9 +105,10 @@ def finalize_verified_gateway(enrollment, payment_id, *, register=False):
     The caller (browser HMAC+GET or signed webhook) must independently verify
     the captured payment, expected order ID, amount and currency first.
     """
-    if not (enrollment.website_source == 'PWA Commerce'
-            and enrollment.pricing_model == 'Online Plan'):
-        raise ValueError('Internal accounting finalizer supports PWA online plans only')
+    if not (enrollment.website_source in ('PWA Commerce', 'Website')
+            and enrollment.pricing_model == 'Online Plan'
+            and not enrollment.is_trial):
+        raise ValueError('Internal accounting finalizer supports nontrial online plans only')
     if enrollment.payment_status != 'Pending' or enrollment.status != 'Registered':
         raise ValueError('Only a pending registered enrollment may be finalized')
     if enrollment.get('wallet_settlement_status') == 'Review' or enrollment.payment_id:
@@ -126,7 +132,8 @@ def finalize_verified_gateway(enrollment, payment_id, *, register=False):
         enrollment.payment_status = 'Paid'
         enrollment.razorpay_capture_verified = 1
         activation = _finalize_paid_enrollment_doc(
-            enrollment, issue_registration_token=bool(register))
+            enrollment, issue_registration_token=bool(register),
+            **({"website_verified": True} if enrollment.website_source == "Website" else {}))
         if not enrollment.sales_invoice:
             raise ValueError('Paid membership has no linked Sales Invoice')
         result = {'success': True, 'reused': False, 'enrollment': enrollment.name,

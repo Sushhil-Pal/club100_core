@@ -30,11 +30,13 @@ def _visible_memberships(member_name):
     ids = {r.name for r in active}
     scheduled = frappe.get_all('Club100 Enrollment', filters={
         'member': member_name, 'status': 'Scheduled', 'payment_status': 'Paid',
-        'website_source': 'PWA Commerce', 'pricing_model': 'Online Plan',
+        'website_source': ['in', ['PWA Commerce', 'Website']], 'pricing_model': 'Online Plan',
     }, fields=['name', 'member', 'program', 'plan', 'pricing_model', 'cohort',
                'status', 'start_date', 'end_date', 'is_trial', 'trial_status',
-               'training_onboarding_status'], order_by='creation desc')
+               'training_onboarding_status', 'website_source'], order_by='creation desc')
     for row in scheduled:
+        if row.website_source == 'Website' and row.training_onboarding_status not in ('Pending', 'In Progress', 'Completed'):
+            continue
         code = frappe.db.get_value('Club100 Plan', row.plan, 'plan_code') if row.plan else None
         if code in ('group', 'group-plus', 'focus', 'coach') and row.name not in ids:
             active.append(row)

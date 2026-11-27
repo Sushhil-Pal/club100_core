@@ -40,12 +40,17 @@ class Club100Enrollment(Document):
         self.validate_cohort_capacity()
         self.validate_duplicate_active_enrollment()
         self.protect_wallet_checkout_tender()
+        from club100_core.api.commercial_snapshot import protect
+        protect(self)
         self.validate_training_onboarding()
 
     def validate_training_onboarding(self):
         """Never grant trainer-led PWA access before manually completed onboarding."""
-        if (self.pricing_model != 'Online Plan' or self.website_source != 'PWA Commerce'
+        if (self.pricing_model != 'Online Plan' or self.website_source not in ('PWA Commerce', 'Website')
                 or not self.plan or cint(self.is_trial)):
+            return
+        # Do not retroactively impose new validity rules on historical Website purchases.
+        if self.website_source == 'Website' and not self.get('commercial_snapshot_json'):
             return
         code = frappe.db.get_value('Club100 Plan', self.plan, 'plan_code')
         if code not in ('group', 'group-plus', 'focus', 'coach'):
@@ -457,17 +462,17 @@ class Club100Enrollment(Document):
             self.cohort,
         )
 
-        occupied = frappe.db.count(
-            "Club100 Enrollment",
-            {
-                "cohort": self.cohort,
-                "status": [
-                    "in",
-                    list(SEAT_OCCUPYING_STATUSES),
-                ],
-                "name": ["!=", self.name],
-            },
-        )
+        if self.pricing_model == "Society Batch" or cint(cohort.society_pricing_enabled):
+            # Use the same date-aware rule as the public invitation/payment flow.
+            from club100_core.society.enrollment import count_occupied_society_seats
+            occupied = count_occupied_society_seats(self.cohort, exclude_enrollment=self.name)
+        else:
+            occupied = frappe.db.count(
+                "Club100 Enrollment",
+                {"cohort": self.cohort,
+                 "status": ["in", list(SEAT_OCCUPYING_STATUSES)],
+                 "name": ["!=", self.name]},
+            )
 
         if occupied >= seat_limit:
             frappe.throw(

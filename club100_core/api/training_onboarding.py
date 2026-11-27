@@ -22,7 +22,8 @@ def _locked(enrollment_id):
     frappe.db.sql('SELECT name FROM `tabClub100 Enrollment` WHERE name=%s FOR UPDATE',name)
     doc=frappe.get_doc('Club100 Enrollment',name)
     code=frappe.db.get_value('Club100 Plan',doc.plan,'plan_code') if doc.plan else None
-    if (doc.website_source!='PWA Commerce' or doc.pricing_model!='Online Plan'
+    if (doc.website_source not in ('PWA Commerce', 'Website') or doc.pricing_model!='Online Plan'
+            or (doc.website_source == 'Website' and not doc.get('commercial_snapshot_json'))
             or code not in CODES or cint(doc.is_trial)
             or doc.payment_status!='Paid' or not doc.sales_invoice
             or frappe.db.get_value('Sales Invoice',doc.sales_invoice,'docstatus')!=1

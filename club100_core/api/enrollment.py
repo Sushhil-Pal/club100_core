@@ -767,6 +767,7 @@ def _link_converted_self_trial(enrollment):
 def _finalize_paid_enrollment_doc(
     enrollment,
     issue_registration_token=False,
+    website_verified=False,
 ):
     """
     Finalize membership after verified payment.
@@ -795,6 +796,11 @@ def _finalize_paid_enrollment_doc(
         frappe.throw(
             "Invalid membership duration."
         )
+
+    # Website replays must not change historical validity or create accounting.
+    if (enrollment.website_source == 'Website' and enrollment.pricing_model == 'Online Plan'
+            and not cint(enrollment.is_trial) and not website_verified):
+        return _website_paid_replay(enrollment, issue_registration_token)
 
     # PWA orders already belong to an authenticated Member. Never infer a
     # different member from contact details during their payment finalization.
@@ -849,7 +855,7 @@ def _finalize_paid_enrollment_doc(
     # until the first actual scheduled session is confirmed by an administrator.
     plan_code = (frappe.db.get_value('Club100 Plan', enrollment.plan, 'plan_code')
                  if enrollment.plan else None)
-    trainer_led = (enrollment.website_source == 'PWA Commerce'
+    trainer_led = (enrollment.website_source in ('PWA Commerce', 'Website')
                    and enrollment.pricing_model == 'Online Plan'
                    and not cint(enrollment.is_trial)
                    and plan_code in ('group', 'group-plus', 'focus', 'coach'))
@@ -870,11 +876,12 @@ def _finalize_paid_enrollment_doc(
 
     # Every verified nontrial PWA online purchase requires settled accounting.
     # The accounting engine independently validates plan and server pricing.
-    if (enrollment.website_source == 'PWA Commerce'
+    if (enrollment.website_source in ('PWA Commerce', 'Website')
             and enrollment.pricing_model == 'Online Plan'
             and not cint(enrollment.is_trial)):
         from club100_core.accounting.normal_accounting import post_verified
-        accounting_result = post_verified(enrollment.name)
+        accounting_result = (post_verified(enrollment.name, website_verified=True)
+                             if website_verified else post_verified(enrollment.name))
         # Stage 5E reloads the enrollment as a separate Frappe document and
         # saves sales_invoice there. Keep this original in-memory document in
         # sync so the callback/recovery finalizer does not mistake a correctly
@@ -888,6 +895,11 @@ def _finalize_paid_enrollment_doc(
                                        'docstatus') != 1):
             raise ValueError('Verified membership accounting invoice not reconciled')
         enrollment.sales_invoice = posted_invoice
+        if website_verified:
+            # Customer provisioning updates the Member row directly. Reload before
+            # account-token issuance saves the Member so stale fields cannot erase
+            # the Customer/Contact links.
+            member = frappe.get_doc('Club100 Member', member.name)
 
     # Payment succeeded: link the original Self trial to this paid order.
     _link_converted_self_trial(enrollment)
@@ -956,6 +968,7 @@ def _finalize_paid_enrollment_doc(
 
     return {
         "member": member.name,
+        "training_onboarding_status": enrollment.get("training_onboarding_status"),
         "member_status": member.status,
         "app_access_status":
             member.app_access_status,
@@ -972,6 +985,26 @@ def _finalize_paid_enrollment_doc(
         "registration_expires_on":
             registration_expires_on,
     }
+
+
+def _website_paid_replay(enrollment, issue_registration_token=False):
+    """Return paid Website state without rerunning activation or settlement."""
+    if not enrollment.member or not enrollment.payment_id:
+        frappe.throw('Paid Website enrollment requires reconciliation.')
+    member = frappe.get_doc('Club100 Member', enrollment.member)
+    next_action = 'sign_in' if member.user and member.app_access_status == 'Active' else 'create_account'
+    registration = {}
+    if issue_registration_token and next_action == 'create_account':
+        from club100_core.api.auth import issue_app_registration_token
+        registration = issue_app_registration_token(member)
+    return {'member': member.name, 'member_status': member.status,
+            'app_access_status': member.app_access_status,
+            'onboarding_status': member.onboarding_status,
+            'training_onboarding_status': enrollment.get('training_onboarding_status'),
+            'start_date': str(enrollment.start_date), 'end_date': str(enrollment.end_date),
+            'next_action': next_action, 'registration_token': registration.get('registration_token'),
+            'registration_expires_on': registration.get('registration_expires_on'),
+            'invoice': enrollment.sales_invoice}
 
 
 def finalize_paid_enrollment(
@@ -1036,6 +1069,31 @@ def finalize_paid_enrollment(
     }
 
 
+def _website_confirmed_prices(monthly, amount):
+    """Validate browser-reviewed amounts without accepting them as pricing."""
+    values = []
+    for value in (monthly, amount):
+        text = str(value if value is not None else "").strip()
+        if not re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", text) or Decimal(text) <= 0:
+            frappe.throw("Please review your current membership price before continuing.")
+        values.append(Decimal(text))
+    return tuple(values)
+
+
+def _website_price_change(confirmed, monthly, amount, reused=False):
+    actual = (Decimal(str(monthly)), Decimal(str(amount)))
+    if confirmed == actual:
+        return None
+    # A review response is not an Enrollment or a payment authorization.
+    return {
+        "success": True,
+        "confirmation_required": True,
+        "reused": reused,
+        "monthly_equivalent": str(actual[0]),
+        "amount_payable": str(actual[1]),
+    }
+
+
 @frappe.whitelist(
     allow_guest=True,
     methods=["POST"],
@@ -1048,6 +1106,8 @@ def create_pending_enrollment(
     plan=None,
     duration_months=None,
     referral_code=None,
+    expected_monthly_equivalent=None,
+    expected_amount_payable=None,
 ):
     """
     Create a pending Club100 website enrollment.
@@ -1057,6 +1117,8 @@ def create_pending_enrollment(
     A Club100 Member is deliberately NOT created here.
     Member activation happens only after confirmed payment.
     """
+
+    confirmed = _website_confirmed_prices(expected_monthly_equivalent, expected_amount_payable)
 
     full_name = str(
         full_name or ""
@@ -1083,10 +1145,19 @@ def create_pending_enrollment(
         plan
     )
 
-    pricing = _get_price(
-        plan_doc.plan_code,
-        duration_months,
-    )
+    # Validate duration without consulting mutable pricing before checking reuse.
+    from club100_core.api.program_pricing import _duration, resolve_checkout, require_eligibility
+    duration = _duration(duration_months)
+
+    # A recorded capture awaiting reconciliation must not turn into a new order
+    # merely because the original 15-minute pending reuse window has expired.
+    if frappe.db.exists('Club100 Enrollment', {
+        'website_source': 'Website', 'pricing_model': 'Online Plan',
+        'mobile': mobile, 'email': email, 'program': program_doc.name,
+        'plan': plan_doc.name, 'payment_status': 'Pending',
+        'wallet_settlement_status': 'Review',
+    }):
+        return {'success': True, 'manual_review': True, 'do_not_retry_payment': True}
 
     # Optional referral code is validated and its rates are reserved BEFORE
     # anonymous checkout. The browser never supplies a financial snapshot.
@@ -1106,10 +1177,13 @@ def create_pending_enrollment(
         filters={
             "mobile": mobile,
             "email": email,
+            "website_source": "Website",
+            "status": "Registered",
+            "is_trial": 0,
+            "pricing_model": "Online Plan",
             "program": program_doc.name,
             "plan": plan_doc.name,
-            "membership_duration_months":
-                pricing["duration_months"],
+            "membership_duration_months": duration,
             "payment_status": "Pending",
             "creation": [">=", cutoff],
         },
@@ -1128,6 +1202,10 @@ def create_pending_enrollment(
         if requested_referral_code and current.get("code") != requested_referral_code:
             frappe.throw("Referral code cannot change on a pending enrollment. Start a new checkout after the pending window expires.")
 
+        change = _website_price_change(confirmed, enrollment.monthly_equivalent, enrollment.amount_payable, reused=True)
+        if change:
+            return change
+
         return {
             "success": True,
             "reused": True,
@@ -1137,22 +1215,30 @@ def create_pending_enrollment(
             "plan": plan_doc.plan_name,
             "plan_code": plan_doc.plan_code,
             "duration_months":
-                pricing["duration_months"],
+                enrollment.membership_duration_months,
             "monthly_equivalent":
-                pricing["monthly_equivalent"],
+                enrollment.monthly_equivalent,
             "amount_payable":
-                pricing["amount_payable"],
+                enrollment.amount_payable,
             "status":
                 enrollment.status,
             "payment_status":
                 enrollment.payment_status,
         }
 
+    pricing = resolve_checkout(program_doc.name, plan_doc.name, duration)
+    require_eligibility(pricing, "website")
+    if plan_doc.plan_code == "self" and not frappe.db.exists("Club100 Program Curriculum", {
+        "program": program_doc.name, "track": "Standard", "level_code": "L1", "active": 1,
+    }):
+        frappe.throw("Self checkout is unavailable for this program: configure an active Standard/Core curriculum first.")
+    change = _website_price_change(confirmed, pricing["monthly_equivalent"], pricing["amount_payable"])
+    if change:
+        return change
     reserved_referral = reserve_website_referral(requested_referral_code)
 
-    enrollment = frappe.get_doc({
-        "doctype": "Club100 Enrollment",
-
+    enrollment = frappe.new_doc("Club100 Enrollment")
+    enrollment.update({
         # No member yet.
         "member": None,
 
@@ -1193,6 +1279,8 @@ def create_pending_enrollment(
         "referral_snapshot_json": reserved_referral,
     })
 
+    from club100_core.api.commercial_snapshot import attach_resolved
+    attach_resolved(enrollment, pricing)
     enrollment.insert(
         ignore_permissions=True
     )
@@ -1338,6 +1426,13 @@ def create_payment_order(
         validate_society_pending_reservation(
             enrollment
         )
+
+    # V1 orders must still agree with their frozen contract before tender.
+    # Legacy and Society payment behaviour remains unchanged here.
+    from club100_core.api.commercial_snapshot import FIELD
+    if enrollment.get(FIELD):
+        from club100_core.accounting.settlement import membership_item_for_enrollment
+        membership_item_for_enrollment(enrollment)
 
     from club100_core.wallet.checkout import before_gateway_order
     amount_paise = _rupees_to_paise(before_gateway_order(enrollment))
@@ -1594,6 +1689,12 @@ def verify_payment(
         enrollment.payment_status == "Paid"
         and enrollment.payment_id == payment_id
     ):
+        if enrollment.website_source == 'Website' and enrollment.pricing_model == 'Online Plan':
+            config = _get_razorpay_config()
+            expected_signature = hmac.new(config['key_secret'].encode('utf-8'),
+                f'{stored_order_id}|{payment_id}'.encode('utf-8'), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(expected_signature, signature):
+                frappe.throw('Razorpay payment signature verification failed.')
         activation = (
             _finalize_paid_enrollment_doc(
                 enrollment,
@@ -1760,9 +1861,10 @@ def verify_payment(
             "Razorpay payment has not been captured yet."
         )
 
-    if (enrollment.website_source == 'PWA Commerce'
-            and enrollment.pricing_model == 'Online Plan'
-            and frappe.db.get_value('Club100 Plan', enrollment.plan, 'plan_code') == 'self'):
+    if (enrollment.pricing_model == 'Online Plan' and not cint(enrollment.is_trial)
+            and (enrollment.website_source == 'Website'
+                 or (enrollment.website_source == 'PWA Commerce'
+                     and frappe.db.get_value('Club100 Plan', enrollment.plan, 'plan_code') == 'self'))):
         from club100_core.accounting.normal_accounting import finalize_verified_gateway
         return finalize_verified_gateway(enrollment, payment_id, register=True)
 
@@ -2111,9 +2213,10 @@ def razorpay_webhook(**kwargs):
             f"{enrollment.payment_status}; expected Pending."
         )
 
-    if (enrollment.website_source == 'PWA Commerce'
-            and enrollment.pricing_model == 'Online Plan'
-            and frappe.db.get_value('Club100 Plan', enrollment.plan, 'plan_code') == 'self'):
+    if (enrollment.pricing_model == 'Online Plan' and not cint(enrollment.is_trial)
+            and (enrollment.website_source == 'Website'
+                 or (enrollment.website_source == 'PWA Commerce'
+                     and frappe.db.get_value('Club100 Plan', enrollment.plan, 'plan_code') == 'self'))):
         from club100_core.accounting.normal_accounting import finalize_verified_gateway
         return {**finalize_verified_gateway(enrollment, payment_id, register=False),
                 'source':'webhook', 'event_id':event_id or None}

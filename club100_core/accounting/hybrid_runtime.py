@@ -175,7 +175,8 @@ def _calculated_tax(plan, cfg, tax_rows, description):
 
 def _new_enrollment(member, base):
     p = base['price']
-    doc = frappe.get_doc({'doctype': 'Club100 Enrollment',
+    doc = frappe.new_doc('Club100 Enrollment')
+    doc.update({
         'member': member.name, 'full_name': member.full_name or member.name,
         'mobile': member.mobile, 'email': member.email,
         'program': base['program'], 'plan': base['plan'],
@@ -185,6 +186,8 @@ def _new_enrollment(member, base):
         'monthly_equivalent': p['monthly_equivalent'], 'amount_payable': p['amount_payable'],
         'website_source': 'PWA Commerce',
         'origin_trial_enrollment': base['trial'].name if base['trial'] else None})
+    from club100_core.api.commercial_snapshot import attach_resolved
+    attach_resolved(doc, p)
     doc.insert(ignore_permissions=True)
     return doc
 
@@ -220,10 +223,10 @@ def _new_order(enrollment_id):
         'checkoutStatus': 'pending', 'do_not_retry_payment_if_charged': True}
 
 
-def create(program, duration_months, promotion_discount='0', wallet_amount='0'):
+def create(program, duration_months, promotion_discount='0', wallet_amount='0', quotation_confirmation=None):
     """Member-owned, single-flow checkout. No client-controlled prices or rates."""
     require_financial_enabled()  # Never take Razorpay money if settlement is disabled.
-    from club100_core.api.commerce_checkout import _member_locked
+    from club100_core.api.commerce_checkout import _member_locked, require_quotation_confirmation
     member = _member_locked()
     # Decimal-source validation. Never trust browser strings as settled amounts.
     discount = rupees(promotion_discount)
@@ -231,6 +234,7 @@ def create(program, duration_months, promotion_discount='0', wallet_amount='0'):
     if discount == 0 and wallet == 0:
         raise ValueError('Use the ordinary checkout if no hybrid tender is selected')
     base, _ = _quote_for_member(member, program, duration_months)
+    require_quotation_confirmation(member, base, quotation_confirmation)
     rate = current_rate()
     plan = inclusive_breakdown(base['price']['amount_payable'], discount, wallet, rate)
     # Provision and validate member-specific ERPNext Customer BEFORE an order.
@@ -242,11 +246,13 @@ def create(program, duration_months, promotion_discount='0', wallet_amount='0'):
         from club100_core.accounting.billing_customer import ensure_customer_for_member
         cfg = settlement._config()
         cfg['customer'] = ensure_customer_for_member(member.name, cfg['company'])
+        doc = _new_enrollment(member, base)
+        from club100_core.api.commercial_snapshot import validate, FIELD
+        cfg['item'] = settlement.validate_membership_item(validate(doc, doc.get(FIELD))['billing_item'])
         taxes = settlement._ready(cfg, {}, rupees(plan['gateway']))
         _calculated_tax({'original_price_incl_gst': plan['original'],
              'promotion_discount': plan['discount'], 'funded_wallet_tender': plan['wallet'],
              'tax_rate_percent': plan['gst_percent']}, cfg, taxes, 'Club100 Self Membership')
-        doc = _new_enrollment(member, base)
         policy = str(frappe.conf.get('club100_hybrid_promotion_policy_version') or 'member-funded-v1')
         with _flag('club100_hybrid_e2e_checkout'):
             reservations.reserve_hybrid(doc.name, str(discount), str(wallet), policy)
@@ -386,6 +392,7 @@ def _settle(enrollment_id, signed_order, signed_payment):
     cfg = settlement._config()
     from club100_core.accounting.billing_customer import require_existing_for_member
     cfg['customer'] = require_existing_for_member(doc.member, cfg['company'])
+    cfg['item'] = settlement.membership_item_for_enrollment(doc)
     gateway = rupees(hybrid.gateway_due)
     # Verified order, evidence, frozen price and GL backing precede elevation.
     with _verified_voucher_user():
@@ -475,6 +482,7 @@ def _settle(enrollment_id, signed_order, signed_payment):
         mapping=frappe.get_doc({'doctype':ACCOUNTING,
              'enrollment':doc.name,'member':doc.member,'customer':invoice.customer,
              'sales_invoice':invoice.name,'gateway_payment_entry':payment.name,
+             'billing_item':cfg['item'],
              'wallet_journal_entry':journal.name if journal else '',
              'gross':calculated['invoice'],'wallet_paid':hybrid.funded_wallet_tender,
              'gateway_paid':gateway,'currency':'INR','status':'Posted',
@@ -488,6 +496,10 @@ def _settle(enrollment_id, signed_order, signed_payment):
     doc.sales_invoice=invoice.name
     doc.payment_gateway='Razorpay';doc.payment_id=evidence.razorpay_payment_id
     doc.payment_date=now_datetime();doc.razorpay_capture_verified=1
+    # Persist actual verified tender, not the promotion allowance or browser input.
+    # Keep the dedicated hybrid reservation separate from the legacy wallet key.
+    doc.wallet_applied_amount=rupees(hybrid.funded_wallet_tender)
+    doc.gateway_due_amount=gateway
     doc.wallet_settlement_status='Settled' if sources else ''
     doc.payment_status='Paid';doc.save(ignore_permissions=True)
     final=_finalize_paid_enrollment_doc(doc)

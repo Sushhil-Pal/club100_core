@@ -1,0 +1,38 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Duration Price",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "field_order": [
+    "duration_months",
+    "monthly_rate",
+    "enabled"
+  ],
+  "fields": [
+    {
+      "fieldname": "duration_months",
+      "fieldtype": "Int",
+      "label": "Months",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "monthly_rate",
+      "fieldtype": "Currency",
+      "label": "Monthly Rate (INR)",
+      "reqd": 1,
+      "in_list_view": 1,
+      "precision": "2"
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "1",
+      "in_list_view": 1
+    }
+  ],
+  "permissions": [],
+  "istable": 1,
+  "editable_grid": 1
+}
