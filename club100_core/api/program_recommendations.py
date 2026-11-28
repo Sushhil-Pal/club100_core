@@ -20,10 +20,10 @@ from club100_core.api.program_storefront import _build
 from club100_core.api.recommendation_merge import merge
 
 
-def _relations(doctype, name):
+def _relations(name):
     if not name:
         return []
-    doc = frappe.get_doc(doctype, name)
+    doc = frappe.get_doc('Club100 Program', name)
     return [{'programId': row.recommended_program,
              'reasons': [str(row.recommendation_message or '').strip()]}
             for row in doc.get('related_programs') or [] if row.recommended_program]
@@ -35,8 +35,8 @@ def member_recommendations(program_id=None):
     if member.status != 'Active' or member.onboarding_status != 'Completed':
         return {'version': 2, 'recommendations': []}
     today = getdate(nowdate())
-    owned, active, plans = set(), set(), set()
-    rows = frappe.get_all('Club100 Enrollment', filters={'member': member.name, 'status': ['in', ['Active', 'Scheduled', 'On Hold']]}, fields=['program', 'plan', 'status', 'payment_status', 'start_date', 'end_date'], order_by='program asc, plan asc, name asc')
+    owned, active = set(), set()
+    rows = frappe.get_all('Club100 Enrollment', filters={'member': member.name, 'status': ['in', ['Active', 'Scheduled', 'On Hold']]}, fields=['program', 'status', 'payment_status', 'start_date', 'end_date'], order_by='program asc, name asc')
     for row in rows:
         if row.payment_status not in ('Paid', 'Not Required'):
             continue
@@ -44,8 +44,6 @@ def member_recommendations(program_id=None):
             owned.add(row.program)
         if row.status == 'Active' and row.start_date and row.end_date and getdate(row.start_date) <= today <= getdate(row.end_date):
             active.add(row.program)
-            if row.plan:
-                plans.add((row.program, row.plan))
     catalogue = member_catalogue()
     available = {o['program']['id'] for o in catalogue['offerings'] if o['published'] and o['checkoutAvailable'] and o['newPurchaseAvailable'] and o['purchaseType'] == 'new' and o['deliveryReady'] is not False and o['offers']}
     published = {o['program']['id'] for o in catalogue['offerings'] if o['published']}
@@ -54,15 +52,11 @@ def member_recommendations(program_id=None):
         # Only published discovery pages or the member's own programs may be queried.
         if program_id not in published and program_id not in owned:
             return {'version': 2, 'recommendations': []}
-        related.extend(_relations('Club100 Program', program_id))
-        for plan in sorted({p for program, p in plans if program == program_id}):
-            related.extend(_relations('Club100 Plan', plan))
+        related.extend(_relations(program_id))
         available.discard(program_id)
     else:
         for program in sorted(active):
-            related.extend(_relations('Club100 Program', program))
-        for plan in sorted({p for _, p in plans}):
-            related.extend(_relations('Club100 Plan', plan))
+            related.extend(_relations(program))
         rules = frappe.get_all('Club100 Program Recommendation Rule', filters={'enabled': 1}, fields=FIELDS, order_by='priority desc, name asc')
         # Ignore invalid legacy rows instead of taking down the entire discovery UI.
         from club100_core.api.recommendation_rules import validate_rule

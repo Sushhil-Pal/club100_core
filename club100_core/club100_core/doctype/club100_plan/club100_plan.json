@@ -19,9 +19,7 @@
     "short_description",
     "display_order",
     "publish_to_website",
-    "status",
-    "related_programs_section",
-    "related_programs"
+    "status"
   ],
   "fields": [
     {
@@ -118,17 +116,6 @@
       "label": "Status",
       "options": "Active\nInactive",
       "reqd": 1
-    },
-    {
-      "fieldname": "related_programs_section",
-      "fieldtype": "Section Break",
-      "label": "Related Programs"
-    },
-    {
-      "fieldname": "related_programs",
-      "fieldtype": "Table",
-      "label": "Related Programs",
-      "options": "Club100 Related Program"
     }
   ],
   "grid_page_length": 50,
