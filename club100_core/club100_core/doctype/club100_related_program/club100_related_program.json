@@ -1,0 +1,28 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Related Program",
+  "module": "Club100 Core",
+  "istable": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "recommended_program",
+    "recommendation_message"
+  ],
+  "fields": [
+    {
+      "fieldname": "recommended_program",
+      "fieldtype": "Link",
+      "label": "Related Program",
+      "options": "Club100 Program",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "recommendation_message",
+      "fieldtype": "Small Text",
+      "label": "Recommendation Message",
+      "in_list_view": 1
+    }
+  ],
+  "permissions": []
+}

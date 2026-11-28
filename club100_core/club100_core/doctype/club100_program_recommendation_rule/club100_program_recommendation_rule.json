@@ -1,0 +1,133 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Program Recommendation Rule",
+  "module": "Club100 Core",
+  "autoname": "field:rule_name",
+  "engine": "InnoDB",
+  "field_order": [
+    "rule_name",
+    "recommended_program",
+    "enabled",
+    "priority",
+    "gender",
+    "fitness_goals",
+    "use_age",
+    "minimum_age",
+    "maximum_age",
+    "assessment_category",
+    "minimum_score",
+    "maximum_score",
+    "existing_program",
+    "recommendation_reason"
+  ],
+  "fields": [
+    {
+      "fieldname": "rule_name",
+      "fieldtype": "Data",
+      "label": "Rule Name",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "recommended_program",
+      "fieldtype": "Link",
+      "label": "Recommended Program",
+      "options": "Club100 Program",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "0",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "priority",
+      "fieldtype": "Int",
+      "label": "Priority",
+      "default": "10",
+      "description": "Higher values rank first."
+    },
+    {
+      "fieldname": "gender",
+      "fieldtype": "Select",
+      "label": "Gender",
+      "options": "\nMale\nFemale\nOther\nPrefer not to say",
+      "description": "Blank matches any gender. Targeting only; not purchase eligibility."
+    },
+    {
+      "fieldname": "fitness_goals",
+      "fieldtype": "Small Text",
+      "label": "Fitness Goals",
+      "description": "Exact onboarding goal labels, one per line. Any listed goal may match; other configured conditions must also match."
+    },
+    {
+      "fieldname": "use_age",
+      "fieldtype": "Check",
+      "label": "Apply Age Range",
+      "default": "0"
+    },
+    {
+      "fieldname": "minimum_age",
+      "fieldtype": "Int",
+      "label": "Minimum Age",
+      "default": "0",
+      "depends_on": "eval:doc.use_age"
+    },
+    {
+      "fieldname": "maximum_age",
+      "fieldtype": "Int",
+      "label": "Maximum Age",
+      "default": "120",
+      "depends_on": "eval:doc.use_age"
+    },
+    {
+      "fieldname": "assessment_category",
+      "fieldtype": "Data",
+      "label": "Assessment Category",
+      "description": "Exact category identifier from completed assessment. Blank disables score matching."
+    },
+    {
+      "fieldname": "minimum_score",
+      "fieldtype": "Float",
+      "label": "Minimum Score",
+      "default": "0",
+      "depends_on": "eval:doc.assessment_category"
+    },
+    {
+      "fieldname": "maximum_score",
+      "fieldtype": "Float",
+      "label": "Maximum Score",
+      "default": "100",
+      "depends_on": "eval:doc.assessment_category"
+    },
+    {
+      "fieldname": "existing_program",
+      "fieldtype": "Link",
+      "label": "Existing Active Program",
+      "options": "Club100 Program"
+    },
+    {
+      "fieldname": "recommendation_reason",
+      "fieldtype": "Small Text",
+      "label": "Recommendation Reason",
+      "reqd": 1,
+      "description": "Member-facing explanation. Avoid medical claims or sensitive details."
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1
+    }
+  ],
+  "sort_field": "priority",
+  "sort_order": "DESC",
+  "track_changes": 1
+}
