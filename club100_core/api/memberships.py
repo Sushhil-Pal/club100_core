@@ -2,6 +2,7 @@
 import frappe
 from frappe.utils import getdate, nowdate
 from club100_core.api.member import _get_current_member
+from club100_core.api.program_delivery import delivery_model
 
 
 def _active_memberships(member_name):
@@ -63,6 +64,7 @@ def get_my_enrollments():
         result.append({
             "enrollmentId": row.name,
             "program": row.program,
+            "deliveryModel": delivery_model(row.program),
             "plan": row.plan,
             "planCode": plan_code,
             "pricingModel": row.pricing_model,

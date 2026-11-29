@@ -1,0 +1,52 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Guidance Attachment",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "allow_rename": 0,
+  "track_changes": 0,
+  "field_order": [
+    "guidance",
+    "file_name",
+    "content_base64"
+  ],
+  "fields": [
+    {
+      "fieldname": "guidance",
+      "fieldtype": "Link",
+      "label": "Guidance",
+      "options": "Club100 Member Guidance",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "file_name",
+      "fieldtype": "Data",
+      "label": "File Name",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "content_base64",
+      "fieldtype": "Long Text",
+      "label": "Private Content",
+      "reqd": 1,
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 0,
+      "share": 0,
+      "report": 0
+    }
+  ]
+}

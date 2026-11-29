@@ -176,6 +176,8 @@ def revise_self_workout_schedule(enrollment_id, effective_from, slots):
 
 
 def _require_standard_curriculum(program):
+    from club100_core.api.program_delivery import require_structured
+    require_structured(program)
     # One shared curriculum engine, independent of the deprecated Self Cycle.
     if not frappe.db.exists("Club100 Program Curriculum", {
         "program": program, "track": "Standard", "level_code": "L1", "active": 1,

@@ -59,6 +59,9 @@ def resolve(program, plan, duration_months):
     plan_doc = frappe.get_doc("Club100 Plan", plan)
     if program_doc.status != "Active" or plan_doc.status != "Active":
         frappe.throw("Program and Plan must be active.")
+    from club100_core.api.program_delivery import require_structured
+    if plan_doc.delivery_type != "Live Online":
+        require_structured(program_doc.name)
     offering = _unique("Club100 Program Offering", {"program": program_doc.name, "plan": plan_doc.name})
     source = _price_source(offering)
     rate = _select_rate(source.duration_prices, months)

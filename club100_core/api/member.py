@@ -1307,7 +1307,7 @@ def schedule(enrollment_id=None):
         "Club100 Session",
         filters={"cohort": ["in", cohort_ids]},
         fields=[
-            "name", "cohort", "program", "trainer", "workout_format",
+            "name", "cohort", "program", "trainer", "workout_format", "guided_session_title",
             "session_date", "start_time", "end_time", "delivery_mode",
             "meeting_provider", "meeting_url", "status", "notes",
         ],
@@ -1390,6 +1390,7 @@ def schedule(enrollment_id=None):
                 "id": row.trainer,
                 "name": trainer_names.get(row.trainer) or row.trainer,
             } if row.trainer else None,
+            "sessionTitle": row.guided_session_title or None,
             "workoutFormat": row.workout_format,
             "workout": None,
             "contentAccess": None,
@@ -1460,6 +1461,10 @@ def session_detail(session_id, enrollment_id=None):
     ), None)
     if not valid_enrollment:
         frappe.throw("You do not have access to this session.", frappe.PermissionError)
+    from club100_core.api.program_delivery import is_guided
+    if is_guided(session.program):
+        from club100_core.api.memberships import resolve_active_enrollment
+        resolve_active_enrollment(member.name, valid_enrollment.name)
 
     program = frappe.db.get_value(
         "Club100 Program", session.program,
@@ -1501,6 +1506,7 @@ def session_detail(session_id, enrollment_id=None):
             "meetingProvider": session.meeting_provider,
             "meetingUrl": session.meeting_url if session.status == "Live" else None,
             "notes": session.notes,
+            "sessionTitle": session.guided_session_title or None,
             "preparation": resolve_session_preparation(session),
             "contentAccess": None,
             "program": {

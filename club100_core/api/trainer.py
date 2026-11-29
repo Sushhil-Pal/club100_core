@@ -824,6 +824,7 @@ def sessions(status=None):
             "meeting_provider",
             "meeting_url",
             "attendance_synced",
+            "guided_session_title",
         ],
         order_by=(
             "session_date desc, "
@@ -895,6 +896,7 @@ def sessions(status=None):
         "sessions": [
             {
                 "id": row.name,
+                "sessionTitle": row.guided_session_title or None,
 
                 "cohort": {
                     "id": row.cohort,
@@ -1221,6 +1223,7 @@ def session_detail(session_id):
 
             "preparation": __import__("club100_core.api.workout_formats", fromlist=["resolve_session_preparation"]).resolve_session_preparation(session),
             "workoutFormat": session.workout_format,
+            "sessionTitle": session.guided_session_title or None,
             "itemsToBringOverride": session.items_to_bring_override,
             "additionalInstructions": session.additional_instructions,
 
@@ -2239,7 +2242,7 @@ def cancel_session(session_id):
 
 @frappe.whitelist(methods=["POST"])
 def update_session_preparation(session_id, workout_format=None,
-                               items_to_bring_override=None, additional_instructions=None):
+                               items_to_bring_override=None, additional_instructions=None, guided_session_title=None):
     """Assigned trainer may configure preparation on non-finalized cohort sessions."""
     trainer = _require_trainer()
     session = frappe.get_doc("Club100 Session", session_id)
@@ -2247,6 +2250,11 @@ def update_session_preparation(session_id, workout_format=None,
         frappe.throw("You cannot edit this session.", frappe.PermissionError)
     if session.status not in ("Scheduled", "Live"):
         frappe.throw("Completed or cancelled sessions cannot be edited.", frappe.ValidationError)
+    if guided_session_title is not None:
+        from club100_core.api.program_delivery import is_guided
+        if not is_guided(session.program):
+            frappe.throw("Session title is available only for Guided Programs.")
+        session.guided_session_title = guided_session_title.strip()
     if workout_format is not None:
         if not frappe.db.exists("Club100 Workout Format", workout_format):
             frappe.throw("Choose an existing Workout Format.", frappe.ValidationError)

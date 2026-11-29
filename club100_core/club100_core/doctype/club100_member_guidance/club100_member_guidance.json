@@ -1,0 +1,131 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Member Guidance",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "allow_rename": 0,
+  "track_changes": 1,
+  "field_order": [
+    "member",
+    "enrollment",
+    "program",
+    "expert",
+    "title",
+    "guidance_type",
+    "instructions",
+    "effective_from",
+    "review_date",
+    "status",
+    "published_on",
+    "supersedes",
+    "superseded_by"
+  ],
+  "fields": [
+    {
+      "fieldname": "member",
+      "fieldtype": "Link",
+      "label": "Member",
+      "options": "Club100 Member",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "enrollment",
+      "fieldtype": "Link",
+      "label": "Enrollment",
+      "options": "Club100 Enrollment",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "program",
+      "fieldtype": "Link",
+      "label": "Program",
+      "options": "Club100 Program",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "expert",
+      "fieldtype": "Link",
+      "label": "Expert",
+      "options": "Club100 Trainer",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "title",
+      "fieldtype": "Data",
+      "label": "Title",
+      "reqd": 1
+    },
+    {
+      "fieldname": "guidance_type",
+      "fieldtype": "Select",
+      "label": "Guidance Type",
+      "options": "Nutrition Plan\nExercise Guidance\nLifestyle Guidance\nOther",
+      "reqd": 1
+    },
+    {
+      "fieldname": "instructions",
+      "fieldtype": "Long Text",
+      "label": "Instructions"
+    },
+    {
+      "fieldname": "effective_from",
+      "fieldtype": "Date",
+      "label": "Effective From",
+      "reqd": 1
+    },
+    {
+      "fieldname": "review_date",
+      "fieldtype": "Date",
+      "label": "Review Date"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Draft\nPublished\nSuperseded\nArchived",
+      "default": "Draft",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "published_on",
+      "fieldtype": "Datetime",
+      "label": "Published On",
+      "read_only": 1
+    },
+    {
+      "fieldname": "supersedes",
+      "fieldtype": "Link",
+      "label": "Supersedes",
+      "options": "Club100 Member Guidance",
+      "read_only": 1
+    },
+    {
+      "fieldname": "superseded_by",
+      "fieldtype": "Link",
+      "label": "Superseded By",
+      "options": "Club100 Member Guidance",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "report": 0,
+      "export": 0,
+      "share": 0,
+      "write": 0,
+      "create": 0,
+      "delete": 0
+    }
+  ],
+  "sort_field": "creation",
+  "sort_order": "DESC",
+  "title_field": "title"
+}

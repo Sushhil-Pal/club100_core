@@ -26,6 +26,9 @@ def _build(channel, member=None):
         plan = frappe.get_doc('Club100 Plan', offering.plan)
         if program.status != 'Active' or plan.status != 'Active' or plan.plan_code not in ONLINE_PLANS:
             continue
+        from club100_core.api.program_delivery import is_guided
+        if is_guided(program.name) and plan.delivery_type != "Live Online":
+            continue
         if channel == 'website' and program.program_code not in PROGRAMS:
             continue
         master = _attempt(lambda: pricing._unique('Club100 Program Offering',

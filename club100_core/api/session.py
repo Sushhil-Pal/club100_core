@@ -75,6 +75,7 @@ def upcoming_sessions(enrollment_id=None):
             "program",
             "trainer",
             "workout_format",
+            "guided_session_title",
             "session_date",
             "start_time",
             "end_time",
@@ -115,13 +116,13 @@ def upcoming_sessions(enrollment_id=None):
         result.append(
             {
                 "id": session.name,
-                "title": workout_format or "Session",
+                "title": session.guided_session_title or workout_format or "Session",
                 "subtitle": workout_title or "Club100 Session",
                 "date": str(session.session_date),
                 "startTime": str(session.start_time),
                 "endTime": str(session.end_time),
                 "trainer": trainer_name or "",
-                "level": workout_level or "Beginner",
+                "level": None if session.guided_session_title else workout_level or "Beginner",
                 "format": workout_format,
                 "status": "Upcoming"
                 if session.status == "Scheduled"
@@ -162,6 +163,7 @@ def session_detail(session_id, enrollment_id=None):
             "program",
             "trainer",
             "workout_format",
+            "guided_session_title",
             "session_date",
             "start_time",
             "end_time",
@@ -200,13 +202,13 @@ def session_detail(session_id, enrollment_id=None):
 
     return {
         "id": session.name,
-        "title": workout_format or "Session",
+        "title": session.guided_session_title or workout_format or "Session",
         "subtitle": program_title or "Club100 Session",
         "date": str(session.session_date),
         "startTime": str(session.start_time),
         "endTime": str(session.end_time),
         "trainer": trainer_name or "",
-        "level": "Beginner",  # Legacy display default; trainer-led level remains trainer-owned.
+        "level": None if session.guided_session_title else "Beginner",  # Legacy display default; trainer-led level remains trainer-owned.
         "format": workout_format,
         "status": session.status,
         "deliveryMode": session.delivery_mode,

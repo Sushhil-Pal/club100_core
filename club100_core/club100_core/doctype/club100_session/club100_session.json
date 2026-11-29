@@ -11,6 +11,7 @@
   "program",
   "trainer",
   "workout_format",
+  "guided_session_title",
   "society_curriculum_code",
   "society_curriculum_position",
   "society_original_slot_date",
@@ -124,6 +125,12 @@
    "label": "Workout Format",
    "options": "Club100 Workout Format",
    "description": "Required for new cohort sessions; legacy sessions may need review"
+  },
+  {
+   "fieldname": "guided_session_title",
+   "fieldtype": "Data",
+   "label": "Guided Session Title",
+   "description": "Required for Guided Programs; leave blank for structured fitness sessions."
   },
   {
    "fieldname": "items_to_bring_override",

@@ -83,4 +83,5 @@ def self_trial_programs():
         fields=["name", "program_name"],
         order_by="program_name asc",
     )
-    return {"programs": [{"id": row.name, "name": row.program_name or row.name} for row in rows]}
+    from club100_core.api.program_delivery import is_guided
+    return {"programs": [{"id": row.name, "name": row.program_name or row.name} for row in rows if not is_guided(row.name)]}

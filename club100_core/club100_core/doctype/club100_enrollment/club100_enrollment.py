@@ -114,6 +114,12 @@ class Club100Enrollment(Document):
         ):
             self.organization = member.organization
 
+        from club100_core.api.program_delivery import is_guided
+        if is_guided(self.program):
+            self.starting_fitness_level = None
+            self.current_fitness_level = None
+            return
+
         if (
             not self.starting_fitness_level
             and member.current_fitness_level
@@ -169,6 +175,11 @@ class Club100Enrollment(Document):
                 else "Online Plan"
             )
 
+        from club100_core.api.program_delivery import is_guided
+        if is_guided(self.program):
+            if (self.pricing_model != "Online Plan" or not self.plan or
+                    frappe.db.get_value("Club100 Plan", self.plan, "delivery_type") != "Live Online"):
+                frappe.throw("Guided Programs require a live online membership plan.")
         if self.pricing_model == "Online Plan":
             if not self.plan:
                 frappe.throw(

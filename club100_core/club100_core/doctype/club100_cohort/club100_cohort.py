@@ -82,6 +82,11 @@ class Club100Cohort(Document):
             self.organization = society.organization
 
     def validate_plan(self):
+        from club100_core.api.program_delivery import is_guided
+        if is_guided(self.program):
+            if self.delivery_mode != "Online" or self.society or not self.plan:
+                frappe.throw("Guided Programs require an online, non-Society live cohort.")
+            self.fitness_level = None
         if (
             self.delivery_mode in ("Online", "Hybrid")
             and not self.plan

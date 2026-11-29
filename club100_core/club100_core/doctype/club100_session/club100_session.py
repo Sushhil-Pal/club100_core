@@ -143,6 +143,18 @@ class Club100Session(Document):
     def validate_workout_format(self):
         # Cohort sessions use their own format. Society-assigned sessions already
         # derive this from their curriculum in assign_society_curriculum().
+        from club100_core.api.program_delivery import is_guided
+        if is_guided(self.program) or is_guided(frappe.db.get_value("Club100 Cohort", self.cohort, "program")):
+            if self.program != frappe.db.get_value("Club100 Cohort", self.cohort, "program"):
+                frappe.throw("Session program must match the guided cohort program.")
+            self.guided_session_title = (self.guided_session_title or "").strip()
+            if not self.guided_session_title:
+                frappe.throw("Guided Session Title is required.")
+            if self.workout_format:
+                frappe.throw("Guided sessions must not have a fitness Workout Format.")
+            return
+        if self.guided_session_title:
+            frappe.throw("Guided Session Title is only available for Guided Programs.")
         if self.is_new() and not self.workout_format:
             frappe.throw("Workout Format is required for new cohort sessions.", frappe.ValidationError)
 
