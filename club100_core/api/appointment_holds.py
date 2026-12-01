@@ -29,7 +29,10 @@ def _result(doc):
 @frappe.whitelist(methods=['POST'])
 def reserve_slot(service, trainer, date, start_time, expected_price):
     _enabled()
-    member=_get_current_member().name
+    profile=_get_current_member()
+    if profile.status!='Active' or profile.onboarding_status!='Completed':
+        frappe.throw('Complete your member profile first.')
+    member=profile.name
     try:
         day=Date.fromisoformat(str(date)); start=seconds(start_time); expected=valid_price(expected_price)
     except (ValueError,TypeError): frappe.throw('Invalid slot or quoted price.')
@@ -82,3 +85,33 @@ def release_slot(appointment_id):
     if rows[0].status=='Held':
         frappe.db.set_value(APPOINTMENT,appointment_id,'status','Released')
     return {'id':appointment_id,'status':'Released','paymentEnabled':False}
+
+
+@frappe.whitelist(methods=['GET'])
+def member_appointment(appointment_id=None):
+    """Read only: retrieve own appointment or current unresolved checkout.
+
+    No reservation, payment, hold extension or reconciliation is performed.
+    """
+    _enabled()
+    from club100_core.api.appointment_payments import _result as payment_result
+    member=_get_current_member().name
+    if appointment_id:
+        rows=frappe.db.sql('SELECT * FROM `tabClub100 Appointment` WHERE name=%s AND member=%s', (appointment_id,member), as_dict=True)
+        if not rows:
+            frappe.throw('Appointment not available.', frappe.PermissionError)
+    else:
+        rows=frappe.db.sql("""SELECT * FROM `tabClub100 Appointment` WHERE member=%s AND
+            (status IN ('Ordering','Payment Pending','Review') OR (status='Held' AND hold_expires_at>%s))
+            ORDER BY CASE WHEN status='Held' THEN 1 ELSE 0 END, creation DESC LIMIT 1""", (member,now_datetime()), as_dict=True)
+        if not rows:
+            return None
+    doc=rows[0]
+    state=payment_result(doc)
+    remaining=max(0,int((get_datetime(doc.hold_expires_at)-now_datetime()).total_seconds())) if not state['holdExpired'] else 0
+    return dict(**state, service=doc.expert_service,
+        serviceName=frappe.db.get_value('Club100 Expert Service',doc.expert_service,'service_name') or doc.expert_service,
+        expertId=doc.trainer, expertName=frappe.db.get_value('Club100 Trainer',doc.trainer,'trainer_name') or doc.trainer,
+        date=str(doc.appointment_date),startTime=clock(seconds(doc.start_time)),endTime=clock(seconds(doc.end_time)),
+        durationMinutes=int(doc.duration_minutes),amountPayable=str(valid_price(doc.amount_payable)),currency=doc.currency,
+        timezone=frappe.utils.get_system_timezone(),remainingSeconds=remaining)

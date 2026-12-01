@@ -12,6 +12,12 @@ SERVICE='Club100 Expert Service'
 ASSIGN='Club100 Expert Service Assignment'
 AVAIL='Club100 Expert Availability'
 
+def _booking_enabled():
+    # Keep booking strictly local until production rollout is approved.
+    from club100_core.api.appointment_payments import enabled
+    return bool(enabled())
+
+
 def _eligible(service):
     if service.status!='Active' or not service.publish_to_app or service.delivery_mode!='Online': return False
     try:
@@ -34,7 +40,7 @@ def member_services():
         experts=_experts(s.name)
         if not experts: continue
         result.append({'id':s.name,'name':s.service_name,'code':s.service_code,'category':s.category,'description':s.description,'imageUrl':_public_image(s.service_image),'durationMinutes':valid_duration(s.duration_minutes),'price':str(valid_price(s.price).quantize(__import__('decimal').Decimal('0.01'))),'experts':[{'id':e.name,'name':e.trainer_name,'imageUrl':_public_image(e.profile_photo)} for e in experts]})
-    return {'version':1,'currency':'INR','bookingEnabled':False,'services':result}
+    return {'version':1,'currency':'INR','bookingEnabled':_booking_enabled(),'services':result}
 
 def _booking_day(value, now):
     try:
@@ -80,7 +86,7 @@ def member_slots(service, date, trainer=None):
     result=[]
     for e in experts:
         result.extend(_daily_slots(s,e,day,now,_windows(e.name)))
-    return {'version':1,'date':day.isoformat(),'timezone':frappe.utils.get_system_timezone(),'bookingEnabled':False,'slots':sorted(result,key=lambda r:(r['startTime'],r['expertId']))}
+    return {'version':1,'date':day.isoformat(),'timezone':frappe.utils.get_system_timezone(),'bookingEnabled':_booking_enabled(),'slots':sorted(result,key=lambda r:(r['startTime'],r['expertId']))}
 
 
 @frappe.whitelist(methods=['GET'])
@@ -98,4 +104,4 @@ def member_availability(service, trainer, from_date, to_date):
         day=first+timedelta(days=offset)
         available=_daily_slots(s,expert,day,now,windows)
         days.append({'date':day.isoformat(),'slotCount':len(available),'firstStartTime':available[0]['startTime'] if available else None})
-    return {'version':1,'service':service,'expertId':trainer,'fromDate':first.isoformat(),'toDate':last.isoformat(),'timezone':frappe.utils.get_system_timezone(),'bookingEnabled':False,'days':days}
+    return {'version':1,'service':service,'expertId':trainer,'fromDate':first.isoformat(),'toDate':last.isoformat(),'timezone':frappe.utils.get_system_timezone(),'bookingEnabled':_booking_enabled(),'days':days}
