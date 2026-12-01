@@ -370,10 +370,25 @@ def create_checkout(appointment_id,wallet_requested='0.00'):
         if rupees(wallet_requested)!=rupees(s['quote']['walletApplied']):
             frappe.throw('Payment tender is frozen. Do not start a new payment.')
         cfg=_config()
-        # Never return a new payable order once an attempt has been made.
+        # Only complete, independently verified unpaid evidence permits resumption.
         try:
+            from club100_core.api.appointment_recovery_rules import classify
+            payload=order_payload(doc.name,doc.payment_snapshot_json)
             order=_http('GET','orders/'+provider_id(doc.payment_order_id,'order_'),cfg)
-            check_order(order,order_payload(doc.name,doc.payment_snapshot_json),doc.payment_order_id)
+            payments=_http('GET','orders/'+doc.payment_order_id+'/payments',cfg)
+            evidence, captured_id=classify(order,payments,payload,doc.payment_order_id)
+        except Exception:
+            return {**_result(doc),'message':'Existing order requires verification. Do not pay again.'}
+        if doc.get('payment_id') or doc.get('gateway_capture_verified'):
+            return {**_result(doc),'message':'Existing payment requires reconciliation. Do not pay again.'}
+        if evidence=='captured':
+            return _verify_and_settle(doc,expert,doc.payment_order_id,captured_id,admin=True)
+        if evidence!='unpaid':
+            return {**_result(doc),'message':'Existing payment requires verification. Do not pay again.'}
+        try:
+            check_order(order,payload,doc.payment_order_id)
+            if member.status!='Active' or member.onboarding_status!='Completed':
+                raise ValueError('Complete your member profile first.')
             _slot_still_valid(doc,expert)
             acfg=_accounting_config(doc,s)
             allocations=_allocation_rows(doc,s,('Reserved',))
