@@ -94,7 +94,6 @@ def member_appointment(appointment_id=None):
     No reservation, payment, hold extension or reconciliation is performed.
     """
     _enabled()
-    from club100_core.api.appointment_payments import _result as payment_result
     member=_get_current_member().name
     if appointment_id:
         rows=frappe.db.sql('SELECT * FROM `tabClub100 Appointment` WHERE name=%s AND member=%s', (appointment_id,member), as_dict=True)
@@ -106,7 +105,11 @@ def member_appointment(appointment_id=None):
             ORDER BY CASE WHEN status='Held' THEN 1 ELSE 0 END, creation DESC LIMIT 1""", (member,now_datetime()), as_dict=True)
         if not rows:
             return None
-    doc=rows[0]
+    return _member_state(rows[0])
+
+
+def _member_state(doc):
+    from club100_core.api.appointment_payments import _result as payment_result
     state=payment_result(doc)
     remaining=max(0,int((get_datetime(doc.hold_expires_at)-now_datetime()).total_seconds())) if not state['holdExpired'] else 0
     return dict(**state, service=doc.expert_service,
@@ -115,3 +118,42 @@ def member_appointment(appointment_id=None):
         date=str(doc.appointment_date),startTime=clock(seconds(doc.start_time)),endTime=clock(seconds(doc.end_time)),
         durationMinutes=int(doc.duration_minutes),amountPayable=str(valid_price(doc.amount_payable)),currency=doc.currency,
         timezone=frappe.utils.get_system_timezone(),remainingSeconds=remaining)
+
+
+@frappe.whitelist(methods=['GET'])
+def member_appointments(period='upcoming', offset=0):
+    """Read-only own appointment history, bounded pages; no booking or payment writes."""
+    member = _get_current_member().name
+    # Keep discovery harmless on sites where appointment UAT is disabled.
+    if frappe.local.site != 'club100.local' or not cint(frappe.conf.get('club100_appointment_hold_uat')):
+        return dict(version=1, appointments=[], nextOffset=None)
+    if period not in ('upcoming', 'past', 'pending'):
+        frappe.throw('Invalid appointment period.')
+    try:
+        offset = int(offset)
+        if offset < 0 or offset > 100000: raise ValueError()
+    except (ValueError, TypeError):
+        frappe.throw('Invalid appointment offset.')
+    now = now_datetime()
+    day, current_time = now.date(), now.strftime('%H:%M:%S')
+    future = '(appointment_date>%s OR (appointment_date=%s AND end_time>%s))'
+    if period == 'upcoming':
+        condition = "status='Confirmed' AND " + future
+        params = (day, day, current_time)
+        order = 'appointment_date ASC, start_time ASC, name ASC'
+    elif period == 'past':
+        condition = "(status IN ('Released','Expired') OR (status='Held' AND hold_expires_at<=%s) OR (status='Confirmed' AND NOT " + future + '))'
+        params = (now, day, day, current_time)
+        order = 'appointment_date DESC, start_time DESC, name DESC'
+    else:
+        condition = "(status IN ('Ordering','Payment Pending','Review') OR (status='Held' AND hold_expires_at>%s))"
+        params = (now,)
+        order = 'creation DESC, name DESC'
+    rows = frappe.db.sql('SELECT * FROM `tabClub100 Appointment` WHERE member=%s AND ('+condition+') ORDER BY '+order+' LIMIT 51 OFFSET %s', (member,)+params+(offset,), as_dict=True)
+    result = []
+    for row in rows[:50]:
+        state = _member_state(row)
+        if state['status'] == 'Held' and state['holdExpired']:
+            state['status'] = 'Expired'
+        result.append(state)
+    return dict(version=1, appointments=result, nextOffset=offset+50 if len(rows)>50 else None)
