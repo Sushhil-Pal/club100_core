@@ -1,7 +1,7 @@
 """Read-only appointment discovery; NOT a reservation or booking endpoint."""
 import frappe
-from frappe.utils import getdate, now_datetime
-from datetime import timedelta
+from frappe.utils import now_datetime
+from datetime import date as Date, timedelta
 from club100_core.api.member import _get_current_member
 from club100_core.api.program_storefront import _public_image
 from club100_core.api.expert_slots import slots, interval, clock, valid_duration, valid_price
@@ -36,16 +36,17 @@ def member_services():
         result.append({'id':s.name,'name':s.service_name,'code':s.service_code,'category':s.category,'description':s.description,'imageUrl':_public_image(s.service_image),'durationMinutes':valid_duration(s.duration_minutes),'price':str(valid_price(s.price).quantize(__import__('decimal').Decimal('0.01'))),'experts':[{'id':e.name,'name':e.trainer_name,'imageUrl':_public_image(e.profile_photo)} for e in experts]})
     return {'version':1,'currency':'INR','bookingEnabled':False,'services':result}
 
-@frappe.whitelist(methods=['GET'])
-def member_slots(service, date, trainer=None):
-    _get_current_member()
-    now=now_datetime()
+def _booking_day(value, now):
     try:
-        from datetime import date as Date
-        day=Date.fromisoformat(str(date))
+        day=Date.fromisoformat(str(value))
     except (ValueError,TypeError):
         frappe.throw('Use a date in YYYY-MM-DD format.')
-    if day<now.date() or day>now.date()+timedelta(days=30): frappe.throw('Choose a date within the next 30 days.')
+    if day<now.date() or day>now.date()+timedelta(days=30):
+        frappe.throw('Choose a date within the next 30 days.')
+    return day
+
+
+def _discovery_context(service, trainer):
     if not frappe.db.exists(SERVICE,service): frappe.throw('Service unavailable.',frappe.PermissionError)
     s=frappe.get_doc(SERVICE,service)
     if not _eligible(s): frappe.throw('Service unavailable.',frappe.PermissionError)
@@ -53,15 +54,48 @@ def member_slots(service, date, trainer=None):
     if trainer:
         experts=[e for e in experts if e.name==trainer]
         if not experts: frappe.throw('Expert unavailable for this service.',frappe.PermissionError)
+    return s, experts
+
+
+def _windows(trainer):
+    return frappe.get_all(AVAIL,filters={'trainer':trainer,'enabled':1},fields=['availability_type','weekday','exception_date','all_day','start_time','end_time','enabled'])
+
+
+def _daily_slots(s, expert, day, now, windows):
     earliest=now.hour*3600+now.minute*60+now.second+1 if day==now.date() else 0
+    sessions=frappe.get_all('Club100 Session',filters={'trainer':expert.name,'session_date':day,'docstatus':['!=',2],'status':['!=','Cancelled']},fields=['start_time','end_time'])
+    try:
+        available=slots(day,s.duration_minutes,windows,[interval(r) for r in sessions+busy_appointments(expert.name,day,now)],earliest)
+    except ValueError:
+        available=[]
+    return [{'expertId':expert.name,'expertName':expert.trainer_name,'startTime':clock(start),'endTime':clock(end)} for start,end in available]
+
+
+@frappe.whitelist(methods=['GET'])
+def member_slots(service, date, trainer=None):
+    _get_current_member()
+    now=now_datetime()
+    day=_booking_day(date,now)
+    s,experts=_discovery_context(service,trainer)
     result=[]
     for e in experts:
-        windows=frappe.get_all(AVAIL,filters={'trainer':e.name,'enabled':1},fields=['availability_type','weekday','exception_date','all_day','start_time','end_time','enabled'])
-        sessions=frappe.get_all('Club100 Session',filters={'trainer':e.name,'session_date':day,'docstatus':['!=',2],'status':['!=','Cancelled']},fields=['start_time','end_time'])
-        try:
-            available=slots(day,s.duration_minutes,windows,[interval(r) for r in sessions+busy_appointments(e.name,day,now)],earliest)
-        except ValueError:
-            # Invalid operational schedule: fail closed for this expert.
-            available=[]
-        for start,end in available: result.append({'expertId':e.name,'expertName':e.trainer_name,'startTime':clock(start),'endTime':clock(end)})
+        result.extend(_daily_slots(s,e,day,now,_windows(e.name)))
     return {'version':1,'date':day.isoformat(),'timezone':frappe.utils.get_system_timezone(),'bookingEnabled':False,'slots':sorted(result,key=lambda r:(r['startTime'],r['expertId']))}
+
+
+@frappe.whitelist(methods=['GET'])
+def member_availability(service, trainer, from_date, to_date):
+    """Read-only calendar summary, bounded to one expert and 31 dates."""
+    _get_current_member()
+    now=now_datetime()
+    first,last=_booking_day(from_date,now),_booking_day(to_date,now)
+    if not trainer or last<first: frappe.throw('Choose an expert and a valid date range.')
+    s,experts=_discovery_context(service,trainer)
+    expert=experts[0]
+    windows=_windows(expert.name)
+    days=[]
+    for offset in range((last-first).days+1):
+        day=first+timedelta(days=offset)
+        available=_daily_slots(s,expert,day,now,windows)
+        days.append({'date':day.isoformat(),'slotCount':len(available),'firstStartTime':available[0]['startTime'] if available else None})
+    return {'version':1,'service':service,'expertId':trainer,'fromDate':first.isoformat(),'toDate':last.isoformat(),'timezone':frappe.utils.get_system_timezone(),'bookingEnabled':False,'days':days}
