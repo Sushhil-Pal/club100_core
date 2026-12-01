@@ -1,0 +1,228 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Appointment",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "allow_rename": 0,
+  "field_order": [
+    "member",
+    "expert_service",
+    "trainer",
+    "appointment_date",
+    "start_time",
+    "end_time",
+    "duration_minutes",
+    "amount_payable",
+    "currency",
+    "billing_item",
+    "service_modified",
+    "status",
+    "hold_expires_at",
+    "payment_snapshot_json",
+    "wallet_reservation_key",
+    "wallet_applied_amount",
+    "gateway_due_amount",
+    "payment_order_id",
+    "payment_id",
+    "payment_date",
+    "gateway_capture_verified",
+    "sales_invoice",
+    "gateway_payment_entry",
+    "wallet_journal_entry",
+    "review_reason",
+    "recovery_checked_at"
+  ],
+  "fields": [
+    {
+      "fieldname": "member",
+      "fieldtype": "Link",
+      "label": "Member",
+      "read_only": 1,
+      "options": "Club100 Member",
+      "reqd": 1
+    },
+    {
+      "fieldname": "expert_service",
+      "fieldtype": "Link",
+      "label": "Expert Service",
+      "read_only": 1,
+      "options": "Club100 Expert Service",
+      "reqd": 1
+    },
+    {
+      "fieldname": "trainer",
+      "fieldtype": "Link",
+      "label": "Expert",
+      "read_only": 1,
+      "options": "Club100 Trainer",
+      "reqd": 1
+    },
+    {
+      "fieldname": "appointment_date",
+      "fieldtype": "Date",
+      "label": "Appointment Date",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "start_time",
+      "fieldtype": "Time",
+      "label": "Start Time",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "end_time",
+      "fieldtype": "Time",
+      "label": "End Time",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "duration_minutes",
+      "fieldtype": "Int",
+      "label": "Duration Minutes",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "amount_payable",
+      "fieldtype": "Currency",
+      "label": "Quoted Amount",
+      "read_only": 1,
+      "precision": "2",
+      "reqd": 1
+    },
+    {
+      "fieldname": "currency",
+      "fieldtype": "Data",
+      "label": "Currency",
+      "read_only": 1,
+      "default": "INR"
+    },
+    {
+      "fieldname": "billing_item",
+      "fieldtype": "Link",
+      "label": "Billing Item",
+      "read_only": 1,
+      "options": "Item",
+      "reqd": 1
+    },
+    {
+      "fieldname": "service_modified",
+      "fieldtype": "Datetime",
+      "label": "Service Revision",
+      "read_only": 1
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "read_only": 1,
+      "options": "Held\nReleased\nOrdering\nPayment Pending\nReview\nConfirmed\nExpired",
+      "default": "Held",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "hold_expires_at",
+      "fieldtype": "Datetime",
+      "label": "Hold Expires At",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "payment_snapshot_json",
+      "fieldtype": "Long Text",
+      "label": "Frozen Payment Snapshot",
+      "read_only": 1
+    },
+    {
+      "fieldname": "wallet_reservation_key",
+      "fieldtype": "Data",
+      "label": "Wallet Reservation Key",
+      "read_only": 1
+    },
+    {
+      "fieldname": "wallet_applied_amount",
+      "fieldtype": "Currency",
+      "label": "Wallet Applied",
+      "read_only": 1,
+      "precision": "2"
+    },
+    {
+      "fieldname": "gateway_due_amount",
+      "fieldtype": "Currency",
+      "label": "Gateway Due",
+      "read_only": 1,
+      "precision": "2"
+    },
+    {
+      "fieldname": "payment_order_id",
+      "fieldtype": "Data",
+      "label": "Razorpay Order ID",
+      "read_only": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "payment_id",
+      "fieldtype": "Data",
+      "label": "Payment Reference",
+      "read_only": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "payment_date",
+      "fieldtype": "Datetime",
+      "label": "Payment Verified On",
+      "read_only": 1
+    },
+    {
+      "fieldname": "gateway_capture_verified",
+      "fieldtype": "Check",
+      "label": "Gateway Capture Verified",
+      "read_only": 1,
+      "default": "0"
+    },
+    {
+      "fieldname": "sales_invoice",
+      "fieldtype": "Link",
+      "label": "Sales Invoice",
+      "read_only": 1,
+      "options": "Sales Invoice"
+    },
+    {
+      "fieldname": "gateway_payment_entry",
+      "fieldtype": "Link",
+      "label": "Gateway Payment Entry",
+      "read_only": 1,
+      "options": "Payment Entry"
+    },
+    {
+      "fieldname": "wallet_journal_entry",
+      "fieldtype": "Link",
+      "label": "Wallet Journal Entry",
+      "read_only": 1,
+      "options": "Journal Entry"
+    },
+    {
+      "fieldname": "review_reason",
+      "fieldtype": "Small Text",
+      "label": "Finance Review Reason",
+      "read_only": 1
+    },
+    {
+      "fieldname": "recovery_checked_at",
+      "fieldtype": "Datetime",
+      "label": "Recovery Checked At",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "report": 1
+    }
+  ]
+}

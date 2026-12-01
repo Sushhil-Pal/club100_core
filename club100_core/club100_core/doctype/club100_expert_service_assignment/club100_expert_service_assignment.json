@@ -1,0 +1,58 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Expert Service Assignment",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "allow_rename": 0,
+  "field_order": [
+    "expert_service",
+    "trainer",
+    "enabled",
+    "assignment_key"
+  ],
+  "fields": [
+    {
+      "fieldname": "expert_service",
+      "fieldtype": "Link",
+      "label": "Expert Service",
+      "options": "Club100 Expert Service",
+      "reqd": 1,
+      "in_list_view": 1,
+      "set_only_once": 1
+    },
+    {
+      "fieldname": "trainer",
+      "fieldtype": "Link",
+      "label": "Trainer",
+      "options": "Club100 Trainer",
+      "reqd": 1,
+      "in_list_view": 1,
+      "set_only_once": 1
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "1"
+    },
+    {
+      "fieldname": "assignment_key",
+      "fieldtype": "Data",
+      "label": "Assignment Key",
+      "hidden": 1,
+      "read_only": 1,
+      "unique": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Expert Availability",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "allow_rename": 0,
+  "field_order": [
+    "trainer",
+    "availability_type",
+    "weekday",
+    "exception_date",
+    "all_day",
+    "start_time",
+    "end_time",
+    "enabled"
+  ],
+  "fields": [
+    {
+      "fieldname": "trainer",
+      "fieldtype": "Link",
+      "label": "Trainer",
+      "options": "Club100 Trainer",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "availability_type",
+      "fieldtype": "Select",
+      "label": "Availability Type",
+      "options": "Weekly\nDate Block\nDate Available",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "weekday",
+      "fieldtype": "Select",
+      "label": "Weekday",
+      "options": "\nMonday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
+      "depends_on": "eval:doc.availability_type==\"Weekly\""
+    },
+    {
+      "fieldname": "exception_date",
+      "fieldtype": "Date",
+      "label": "Exception Date",
+      "depends_on": "eval:doc.availability_type!=\"Weekly\""
+    },
+    {
+      "fieldname": "all_day",
+      "fieldtype": "Check",
+      "label": "All Day",
+      "default": "0",
+      "depends_on": "eval:doc.availability_type==\"Date Block\""
+    },
+    {
+      "fieldname": "start_time",
+      "fieldtype": "Time",
+      "label": "Start Time",
+      "depends_on": "eval:!doc.all_day"
+    },
+    {
+      "fieldname": "end_time",
+      "fieldtype": "Time",
+      "label": "End Time",
+      "depends_on": "eval:!doc.all_day"
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "default": "1"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1
+    }
+  ]
+}

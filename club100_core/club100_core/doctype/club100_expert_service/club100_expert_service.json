@@ -1,0 +1,114 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Expert Service",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "autoname": "field:service_name",
+  "allow_rename": 0,
+  "field_order": [
+    "service_name",
+    "service_code",
+    "category",
+    "description",
+    "service_image",
+    "duration_minutes",
+    "price",
+    "billing_item",
+    "delivery_mode",
+    "publish_to_app",
+    "publish_to_website",
+    "status"
+  ],
+  "fields": [
+    {
+      "fieldname": "service_name",
+      "fieldtype": "Data",
+      "label": "Service Name",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "service_code",
+      "fieldtype": "Data",
+      "label": "Service Code",
+      "reqd": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "category",
+      "fieldtype": "Select",
+      "label": "Category",
+      "options": "Fitness\nWellness\nWomen Care\nOther",
+      "reqd": 1
+    },
+    {
+      "fieldname": "description",
+      "fieldtype": "Small Text",
+      "label": "Description"
+    },
+    {
+      "fieldname": "service_image",
+      "fieldtype": "Attach Image",
+      "label": "Service Image"
+    },
+    {
+      "fieldname": "duration_minutes",
+      "fieldtype": "Int",
+      "label": "Duration Minutes",
+      "reqd": 1
+    },
+    {
+      "fieldname": "price",
+      "fieldtype": "Currency",
+      "label": "Price",
+      "reqd": 1,
+      "precision": "2"
+    },
+    {
+      "fieldname": "billing_item",
+      "fieldtype": "Link",
+      "label": "Billing Item",
+      "options": "Item",
+      "reqd": 1
+    },
+    {
+      "fieldname": "delivery_mode",
+      "fieldtype": "Select",
+      "label": "Delivery Mode",
+      "options": "Online",
+      "default": "Online",
+      "reqd": 1
+    },
+    {
+      "fieldname": "publish_to_app",
+      "fieldtype": "Check",
+      "label": "Publish To App",
+      "default": "0"
+    },
+    {
+      "fieldname": "publish_to_website",
+      "fieldtype": "Check",
+      "label": "Publish To Website",
+      "default": "0"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Active\nInactive",
+      "default": "Inactive",
+      "reqd": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1
+    }
+  ]
+}

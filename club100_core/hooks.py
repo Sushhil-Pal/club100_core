@@ -275,7 +275,8 @@ scheduler_events = {
     "cron": {
         "*/5 * * * *": [
             "club100_core.api.session_notifications.process_session_reminders",
-            "club100_core.api.self_workout_notifications.process_self_workout_reminders"
+            "club100_core.api.self_workout_notifications.process_self_workout_reminders",
+            "club100_core.api.appointment_recovery.scheduled_recover_appointments"
         ],
     },
 }

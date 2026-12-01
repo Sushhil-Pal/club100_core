@@ -10,6 +10,8 @@ class Club100Session(Document):
         self.assign_society_curriculum()
         self.validate_workout_format()
         self.validate_times()
+        from club100_core.api.appointment_conflicts import guard_session
+        guard_session(self)
         self.validate_online_details()
 
     def validate_target(self):
