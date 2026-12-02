@@ -1,0 +1,23 @@
+# Production verification
+Record date, tester, target commit, actual result and evidence for each release. Do not mark untested items passed.
+
+## ERP and catalogue
+Check compose ps, worker/scheduler logs, migration success. Console:
+```python
+from club100_core.api import appointment_runtime as runtime
+print(frappe.as_json(dict(access=runtime.access_enabled(), checkout=runtime.checkout_enabled(), recovery=runtime.recovery_enabled(), gateway_mode_valid=runtime.mode_ok(), liability_account=runtime.liability_account())))
+```
+Prelaunch expected true/false/false/false and production liability account. Launch expected checkout/recovery and gateway valid true after approved configuration; verify instead of assuming. Verify notification settings, scheduler, no local UAT flags.
+```bash
+curl -fsS 'https://erp.club100.fit/api/method/club100_core.api.program_catalogue.website_catalogue' | python3 -m json.tool
+```
+Initial baseline: version 1, website, INR, 25 published offerings, 23 checkoutAvailable, 4 positive duration prices each. Sports/Performance Self unavailable; do not confuse public catalogue with actual gateway availability. Confirm monthly equivalent and totals.
+
+## WordPress
+Incognito desktop/mobile: homepage, hero, navigation, Fitness, Wellness, Women Care, specialized programmes, expert storefront, Corporate enquiry form. Check `/ways-to-train/?program=general-fitness`, weight-management and sports-fitness, generic page; selected heading, prices 499/899/1199/1899/2899 annually, buttons and restricted Self. Join page selects programme/plan/duration, totals and production registration links. Free-trial section conditional, not present by default; overlay trigger and returning browser persistence preserved. Confirm no unintended test charges.
+
+## PWA
+Login/logout, dashboard, Explore, pricing, free trial, membership selection, schedule, wallet, appointments, trainer views, PWA installation/update and push subscription. Test production payment only with approved live setup. Verify actual enrollment, invoice, Payment Entry/GL, wallet allocation/reservation, idempotent verification, referral reward policy, renewal, trainer-led onboarding, appointment delivery, cancellation/refund and notifications. Verify unauthorized access rejected. For live financial testing use controlled real transactions with approved reversal plan; no local test data migration.
+
+## Release gates
+Production catalogue and Everyday Fitness rendering verified 2 Dec. Join page and wider browser flows still pending. npm production audit 0, dev audit 4 moderate, lint 22 warnings/0 errors locally. Dedicated concurrency, signed webhook replay, email/trainer notification work not proven in production. Refund posting approval and live payments pending. Document outcomes before commercial go-live.
