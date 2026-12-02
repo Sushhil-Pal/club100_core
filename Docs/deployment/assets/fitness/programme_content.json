@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "programmes": [
+    {
+      "program_code": "general-fitness",
+      "program_name": "Everyday Fitness",
+      "storefront_category": "Fitness",
+      "storefront_display_order": 10,
+      "storefront_summary": "Build strength, flexibility and everyday fitness.",
+      "storefront_about": "Build a consistent routine with strength, mobility and cardiovascular training.",
+      "storefront_audience": "Adults looking for a balanced, sustainable fitness routine.",
+      "storefront_benefits": "Build everyday strength\nImprove mobility and flexibility\nDevelop a regular exercise habit",
+      "reassessment_interval_months": 3,
+      "name": "Everyday Fitness",
+      "image_filename": "club100-storefront-general-fitness96ba5a.webp",
+      "image_sha256": "09ee171cd9a0fab8cfff340171d26a2275eac2d2bcf65777481cb6d565840d19"
+    },
+    {
+      "program_code": "weight-management",
+      "program_name": "Weight Management",
+      "storefront_category": "Fitness",
+      "storefront_display_order": 20,
+      "storefront_summary": "Improve fitness and support sustainable weight management.",
+      "storefront_about": "A structured fitness routine combining movement, conditioning and strength to support weight management goals.",
+      "storefront_audience": "Adults seeking sustainable weight management through regular activity.",
+      "storefront_benefits": "Support healthy activity habits\nBuild muscular endurance\nImprove cardiovascular fitness",
+      "reassessment_interval_months": 3,
+      "name": "Weight Management",
+      "image_filename": "club100-storefront-weight-managemente6d5eb.webp",
+      "image_sha256": "48004f36eaf100b6816e2c1fb44e8c71904e5d35861301944d4b60005f1c0435"
+    },
+    {
+      "program_code": "active-50",
+      "program_name": "Active 50+",
+      "storefront_category": "Fitness",
+      "storefront_display_order": 30,
+      "storefront_summary": "Stay strong, mobile and independent.",
+      "storefront_about": "Training focused on strength, balance and mobility for everyday activities.",
+      "storefront_audience": "Adults aged 50 and above who want to stay active; adapt exercise to your ability.",
+      "storefront_benefits": "Build functional strength\nPractice balance and coordination\nMaintain mobility",
+      "reassessment_interval_months": 3,
+      "name": "Active 50+",
+      "image_filename": "club100-storefront-active-50acf33c.webp",
+      "image_sha256": "ad7ca399c3225843ac8e2bb2259ba008a43f790d3b323e9e545a39938ff61910"
+    },
+    {
+      "program_code": "sports-fitness",
+      "program_name": "Sports Fitness",
+      "storefront_category": "Fitness",
+      "storefront_display_order": 40,
+      "storefront_summary": "Build endurance, agility and athletic ability.",
+      "storefront_about": "Work on general athletic conditioning through strength, agility and endurance exercises.",
+      "storefront_audience": "Active adults looking to improve fitness for recreational sports.",
+      "storefront_benefits": "Develop agility\nBuild endurance\nPractice athletic movement",
+      "reassessment_interval_months": 3,
+      "name": "Sports Fitness",
+      "image_filename": "club100-storefront-sports-fitnessefdd64.webp",
+      "image_sha256": "28797695527be25e41f2900420843d28bfc6b267f1d3769a5f4fef45cfaa1f65"
+    },
+    {
+      "program_code": "performance-training",
+      "program_name": "Performance Training",
+      "storefront_category": "Fitness",
+      "storefront_display_order": 50,
+      "storefront_summary": "Take your strength and conditioning to the next level.",
+      "storefront_about": "Progressive strength and conditioning for members looking for a more challenging training routine.",
+      "storefront_audience": "Members with an established fitness base seeking advanced conditioning.",
+      "storefront_benefits": "Develop strength\nBuild conditioning\nChallenge movement capacity",
+      "reassessment_interval_months": 3,
+      "name": "Performance Training",
+      "image_filename": "club100-storefront-performance-training9e3d46.webp",
+      "image_sha256": "93bf6297a13c79d099fd35aabd08baa7c8ab42da61368e4987d097236d13ad08"
+    }
+  ]
+}
