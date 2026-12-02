@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from datetime import date as Date, timedelta, datetime, time
 import frappe
 from frappe.utils import now_datetime, get_datetime, cint
+from club100_core.api import appointment_runtime as runtime
 from club100_core.api.member import _get_current_member
 from club100_core.api.expert_slots import slots, interval, seconds, clock, valid_duration, valid_price
 from club100_core.api.appointment_conflicts import lock_trainer, busy_appointments, APPOINTMENT
@@ -10,7 +11,7 @@ from club100_core.accounting.settlement import validate_membership_item
 
 
 def _enabled():
-    if frappe.local.site != 'club100.local' or not cint(frappe.conf.get('club100_appointment_hold_uat')):
+    if not runtime.access_enabled():
         frappe.throw('Appointment hold UAT is disabled.', frappe.PermissionError)
 
 @contextmanager
@@ -28,7 +29,7 @@ def _result(doc):
 
 @frappe.whitelist(methods=['POST'])
 def reserve_slot(service, trainer, date, start_time, expected_price):
-    _enabled()
+    runtime.require_checkout()
     profile=_get_current_member()
     if profile.status!='Active' or profile.onboarding_status!='Completed':
         frappe.throw('Complete your member profile first.')
@@ -112,7 +113,8 @@ def _member_state(doc):
     from club100_core.api.appointment_payments import _result as payment_result
     state=payment_result(doc)
     remaining=max(0,int((get_datetime(doc.hold_expires_at)-now_datetime()).total_seconds())) if not state['holdExpired'] else 0
-    return dict(**state, service=doc.expert_service,
+    outcome = (frappe.db.get_value('Club100 Appointment Delivery', {'appointment':doc.name}, 'outcome') or 'Scheduled') if state['status']=='Confirmed' else None
+    return dict(**state, deliveryOutcome=outcome, service=doc.expert_service,
         serviceName=frappe.db.get_value('Club100 Expert Service',doc.expert_service,'service_name') or doc.expert_service,
         expertId=doc.trainer, expertName=frappe.db.get_value('Club100 Trainer',doc.trainer,'trainer_name') or doc.trainer,
         date=str(doc.appointment_date),startTime=clock(seconds(doc.start_time)),endTime=clock(seconds(doc.end_time)),
@@ -125,7 +127,7 @@ def member_appointments(period='upcoming', offset=0):
     """Read-only own appointment history, bounded pages; no booking or payment writes."""
     member = _get_current_member().name
     # Keep discovery harmless on sites where appointment UAT is disabled.
-    if frappe.local.site != 'club100.local' or not cint(frappe.conf.get('club100_appointment_hold_uat')):
+    if not runtime.access_enabled():
         return dict(version=1, appointments=[], nextOffset=None)
     if period not in ('upcoming', 'past', 'pending'):
         frappe.throw('Invalid appointment period.')
@@ -142,11 +144,11 @@ def member_appointments(period='upcoming', offset=0):
         params = (day, day, current_time)
         order = 'appointment_date ASC, start_time ASC, name ASC'
     elif period == 'past':
-        condition = "(status IN ('Released','Expired') OR (status='Held' AND hold_expires_at<=%s) OR (status='Confirmed' AND NOT " + future + '))'
+        condition = "(status IN ('Released','Expired','Refunded') OR (status='Held' AND hold_expires_at<=%s) OR (status='Confirmed' AND NOT " + future + '))'
         params = (now, day, day, current_time)
         order = 'appointment_date DESC, start_time DESC, name DESC'
     else:
-        condition = "(status IN ('Ordering','Payment Pending','Review') OR (status='Held' AND hold_expires_at>%s))"
+        condition = "(status IN ('Ordering','Payment Pending','Review','Refund Pending') OR (status='Held' AND hold_expires_at>%s))"
         params = (now,)
         order = 'creation DESC, name DESC'
     rows = frappe.db.sql('SELECT * FROM `tabClub100 Appointment` WHERE member=%s AND ('+condition+') ORDER BY '+order+' LIMIT 51 OFFSET %s', (member,)+params+(offset,), as_dict=True)

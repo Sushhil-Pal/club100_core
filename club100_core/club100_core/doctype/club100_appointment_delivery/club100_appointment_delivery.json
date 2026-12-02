@@ -1,0 +1,54 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Appointment Delivery",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "autoname": "field:appointment",
+  "allow_rename": 0,
+  "field_order": [
+    "appointment",
+    "meeting_url",
+    "outcome",
+    "outcome_by",
+    "outcome_at"
+  ],
+  "fields": [
+    {
+      "fieldname": "appointment",
+      "fieldtype": "Link",
+      "label": "Appointment",
+      "options": "Club100 Appointment",
+      "reqd": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "meeting_url",
+      "fieldtype": "Small Text",
+      "label": "Meeting URL"
+    },
+    {
+      "fieldname": "outcome",
+      "fieldtype": "Select",
+      "label": "Outcome",
+      "options": "Scheduled\nCompleted\nMember No-show",
+      "default": "Scheduled"
+    },
+    {
+      "fieldname": "outcome_by",
+      "fieldtype": "Link",
+      "label": "Recorded by",
+      "options": "User"
+    },
+    {
+      "fieldname": "outcome_at",
+      "fieldtype": "Datetime",
+      "label": "Recorded at"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1
+    }
+  ]
+}

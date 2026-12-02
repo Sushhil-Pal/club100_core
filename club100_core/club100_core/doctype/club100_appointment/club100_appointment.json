@@ -31,7 +31,19 @@
     "gateway_payment_entry",
     "wallet_journal_entry",
     "review_reason",
-    "recovery_checked_at"
+    "recovery_checked_at",
+    "refund_id",
+    "refund_capture_journal",
+    "refund_journal",
+    "refund_liability_account",
+    "refund_resolved_by",
+    "refund_resolved_at",
+    "cancellation_reason",
+    "cancellation_by",
+    "cancellation_at",
+    "refund_credit_note",
+    "refund_gateway_entry",
+    "refund_wallet_entry"
   ],
   "fields": [
     {
@@ -120,7 +132,7 @@
       "fieldtype": "Select",
       "label": "Status",
       "read_only": 1,
-      "options": "Held\nReleased\nOrdering\nPayment Pending\nReview\nConfirmed\nExpired",
+      "options": "Held\nReleased\nOrdering\nPayment Pending\nReview\nConfirmed\nExpired\nRefunded\nRefund Pending",
       "default": "Held",
       "in_list_view": 1
     },
@@ -215,6 +227,87 @@
       "fieldname": "recovery_checked_at",
       "fieldtype": "Datetime",
       "label": "Recovery Checked At",
+      "read_only": 1
+    },
+    {
+      "fieldname": "refund_id",
+      "label": "Verified Refund ID",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "refund_capture_journal",
+      "label": "Capture Journal",
+      "fieldtype": "Link",
+      "read_only": 1,
+      "options": "Journal Entry"
+    },
+    {
+      "fieldname": "refund_journal",
+      "label": "Refund Journal",
+      "fieldtype": "Link",
+      "read_only": 1,
+      "options": "Journal Entry"
+    },
+    {
+      "fieldname": "refund_liability_account",
+      "label": "Unallocated Gateway Receipts Account",
+      "fieldtype": "Link",
+      "read_only": 1,
+      "options": "Account"
+    },
+    {
+      "fieldname": "refund_resolved_by",
+      "label": "Refund Resolved By",
+      "fieldtype": "Link",
+      "read_only": 1,
+      "options": "User"
+    },
+    {
+      "fieldname": "refund_resolved_at",
+      "label": "Refund Resolved At",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "cancellation_reason",
+      "fieldtype": "Small Text",
+      "label": "Cancellation Reason",
+      "read_only": 1
+    },
+    {
+      "fieldname": "cancellation_by",
+      "fieldtype": "Link",
+      "label": "Cancellation Approved By",
+      "read_only": 1,
+      "options": "User"
+    },
+    {
+      "fieldname": "cancellation_at",
+      "fieldtype": "Datetime",
+      "label": "Cancellation Approved At",
+      "read_only": 1
+    },
+    {
+      "fieldname": "refund_credit_note",
+      "label": "Refund Credit Note",
+      "fieldtype": "Link",
+      "options": "Sales Invoice",
+      "read_only": 1
+    },
+    {
+      "fieldname": "refund_gateway_entry",
+      "label": "Gateway Refund Payment Entry",
+      "fieldtype": "Link",
+      "options": "Payment Entry",
+      "read_only": 1
+    },
+    {
+      "fieldname": "refund_wallet_entry",
+      "label": "Wallet Refund Journal Entry",
+      "fieldtype": "Link",
+      "options": "Journal Entry",
       "read_only": 1
     }
   ],

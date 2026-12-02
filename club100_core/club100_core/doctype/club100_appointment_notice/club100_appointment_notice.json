@@ -1,0 +1,69 @@
+{
+  "doctype": "DocType",
+  "name": "Club100 Appointment Notice",
+  "module": "Club100 Core",
+  "engine": "InnoDB",
+  "autoname": "field:dispatch_key",
+  "allow_rename": 0,
+  "field_order": [
+    "dispatch_key",
+    "appointment",
+    "event",
+    "channel",
+    "audience",
+    "state",
+    "detail"
+  ],
+  "fields": [
+    {
+      "fieldname": "dispatch_key",
+      "label": "Dispatch Key",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "appointment",
+      "label": "Appointment",
+      "fieldtype": "Link",
+      "options": "Club100 Appointment",
+      "reqd": 1
+    },
+    {
+      "fieldname": "event",
+      "label": "Event",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "channel",
+      "label": "Channel",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "audience",
+      "label": "Audience",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "state",
+      "label": "State",
+      "fieldtype": "Select",
+      "options": "Claimed\nAccepted\nFailed\nSkipped",
+      "default": "Claimed"
+    },
+    {
+      "fieldname": "detail",
+      "label": "Detail",
+      "fieldtype": "Small Text"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1
+    }
+  ]
+}

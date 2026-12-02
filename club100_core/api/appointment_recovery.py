@@ -70,7 +70,7 @@ def _recover_locked(doc, expert):
 
 def recover_appointment(appointment_id):
     """Server-only targeted execution; caller must use trusted bench/scheduler."""
-    pay._require_enabled()
+    pay.runtime.require_recovery()
     doc, expert = pay._locked(appointment_id)
     result = _recover_locked(doc,expert)
     frappe.db.set_value(pay.APPOINTMENT,appointment_id,'recovery_checked_at',now_datetime(),update_modified=False)
@@ -79,7 +79,7 @@ def recover_appointment(appointment_id):
 
 
 def scheduled_recover_appointments():
-    if not pay.enabled():
+    if not pay.runtime.recovery_enabled():
         return {'enabled':False,'results':[]}
     # Separate budgets ensure old expired orders cannot starve live checkout.
     live = frappe.db.sql("""SELECT name FROM `tabClub100 Appointment`

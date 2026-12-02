@@ -11,6 +11,7 @@ from decimal import Decimal
 from math import ceil
 import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
+from club100_core.api import appointment_runtime as runtime
 from club100_core.api.member import _get_current_member
 from club100_core.api.appointment_holds import _enabled
 from club100_core.api.appointment_conflicts import APPOINTMENT, lock_trainer
@@ -31,23 +32,19 @@ from club100_core.wallet import spending
 
 
 def enabled():
-    return (frappe.local.site == 'club100.local'
-            and cint(frappe.conf.get('club100_appointment_hold_uat')) == 1
-            and cint(frappe.conf.get('club100_appointment_payment_uat')) == 1
-            and str(frappe.conf.get('razorpay_mode') or 'test').lower() == 'test')
+    return runtime.checkout_enabled()
 
 
 def _require_enabled():
-    _enabled()
-    if not enabled():
-        frappe.throw('Appointment payment UAT is disabled.', frappe.PermissionError)
+    runtime.require_checkout()
 
 
 def _config():
     from club100_core.api.enrollment import _get_razorpay_config
     cfg = _get_razorpay_config()
-    if cfg['mode'] != 'test' or not cfg['key_id'].startswith('rzp_test_'):
-        frappe.throw('Appointment checkout requires Razorpay Test Mode.')
+    expected = 'test' if runtime.local() else 'live'
+    if not runtime.mode_ok() or cfg['mode'] != expected or not cfg['key_id'].startswith('rzp_'+expected+'_'):
+        frappe.throw('Appointment gateway mode does not match site policy.')
     return cfg
 
 
@@ -298,7 +295,7 @@ def _result(doc):
                 walletApplied=str(rupees(doc.get('wallet_applied_amount') or 0)),gatewayDue=str(rupees(doc.get('gateway_due_amount') or 0)),
                 paymentId=doc.get('payment_id') or None,expiresAt=str(doc.hold_expires_at),
                 success=doc.status=='Confirmed',manualReview=doc.status=='Review',
-                doNotRetryPayment=doc.status in ('Ordering','Review','Payment Pending','Confirmed','Expired','Released'),paymentEnabled=enabled())
+                doNotRetryPayment=doc.status in ('Ordering','Review','Payment Pending','Confirmed','Expired','Released','Refunded','Refund Pending'),paymentEnabled=enabled())
 
 
 def _order_result(doc,cfg):
@@ -308,8 +305,8 @@ def _order_result(doc,cfg):
 
 def _review(doc, reason, payment_id=None):
     vals=dict(status='Review',review_reason=str(reason)[:400])
-    if doc.status=='Confirmed':
-        raise ValueError('Cannot replace a confirmed appointment with Review')
+    if doc.status in ('Confirmed','Refunded','Refund Pending'):
+        raise ValueError('Cannot replace a terminal appointment with Review')
     if payment_id:
         vals.update(payment_id=payment_id,payment_date=doc.get('payment_date') or now_datetime(),gateway_capture_verified=1)
     _update(doc,vals)
@@ -318,6 +315,8 @@ def _review(doc, reason, payment_id=None):
 
 
 def _settle(doc, expert, payment_id=None):
+    if doc.status in ('Refund Pending','Refunded'):
+        raise ValueError('Cancelled appointment cannot be settled')
     s=_read_snapshot(doc); q=s['quote']
     if doc.status=='Confirmed':
         if payment_id and doc.payment_id!=payment_id:
@@ -465,6 +464,12 @@ def create_checkout(appointment_id,wallet_requested='0.00'):
 
 
 def _verify_and_settle(doc,expert,order_id,payment_id,signature=None,admin=False):
+    if doc.status in ('Refunded','Refund Pending'):
+        if doc.payment_order_id!=order_id or doc.payment_id!=payment_id:
+            frappe.throw('Payment identity differs from cancelled or refunded appointment.')
+        if not admin:
+            browser_signature_matches(order_id,payment_id,signature,_config()['key_secret'])
+        return {**_result(doc),'idempotent':True}
     if doc.status not in ('Ordering','Payment Pending','Review','Confirmed','Expired'):
         frappe.throw('Appointment has no pending payment.')
     if doc.status=='Confirmed':
@@ -512,7 +517,7 @@ def _verify_and_settle(doc,expert,order_id,payment_id,signature=None,admin=False
 
 @frappe.whitelist(methods=['POST'])
 def verify_checkout(appointment_id,razorpay_order_id,razorpay_payment_id,razorpay_signature):
-    _require_enabled(); member=_get_current_member(); doc,expert=_locked(appointment_id,member.name)
+    runtime.require_recovery(); member=_get_current_member(); doc,expert=_locked(appointment_id,member.name)
     try:
         return _verify_and_settle(doc,expert,razorpay_order_id,razorpay_payment_id,razorpay_signature)
     except (ValueError,RuntimeError) as exc:
@@ -521,7 +526,7 @@ def verify_checkout(appointment_id,razorpay_order_id,razorpay_payment_id,razorpa
 
 @frappe.whitelist(methods=['GET'])
 def checkout_state(appointment_id):
-    _require_enabled(); member=_get_current_member()
+    _enabled(); member=_get_current_member()
     rows=frappe.db.sql('SELECT * FROM `tabClub100 Appointment` WHERE name=%s AND member=%s',(appointment_id,member.name),as_dict=True)
     if not rows:
         frappe.throw('Appointment not available.',frappe.PermissionError)
@@ -534,7 +539,7 @@ def reconcile_capture(appointment_id,order_id,payment_id):
     Expired slots or failed posting remain Review. No automatic refund or slot
     resurrection. This is not a public webhook or a browser endpoint.
     """
-    _require_enabled(); settlement._admin(); doc,expert=_locked(appointment_id)
+    runtime.require_recovery(); settlement._admin(); doc,expert=_locked(appointment_id)
     return _verify_and_settle(doc,expert,order_id,payment_id,admin=True)
 
 
@@ -546,7 +551,7 @@ def razorpay_webhook(**kwargs):
     unchanged. Recover an order even if the POST response was lost, by checking
     the actual Razorpay receipt and snapshot notes against the frozen intent.
     """
-    _require_enabled()
+    runtime.require_recovery()
     secret=str(frappe.conf.get('club100_appointment_webhook_secret') or '').strip()
     if not secret:
         frappe.throw('Appointment webhook is not configured.',frappe.PermissionError)
