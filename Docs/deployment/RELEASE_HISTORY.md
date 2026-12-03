@@ -23,7 +23,7 @@ Production Git 13e1238; DB/config/public/private backup completed 22:35 IST, pre
 Production commit d17979c; backup prefix 20261203_083427 (database, config and files). Both wellness drafts created, image URLs recorded, repeat preflight passed. Face Yoga local website enrollment C100-ENR-00304: 12 months, INR 10,788, verified test capture, invoice ACC-SINV-2026-00052 and payment ACC-PAY-2026-00052 submitted, outstanding zero, GST 513.71, balanced GL. Pending onboarding UI verified; public online cohort capacity 10, guided session without workout format, manual onboarding and member session visibility verified. Active/Paid/Completed, validity 2026-12-03 through 2027-12-02, no fitness level. Trainer join/attendance and capacity enforcement not tested. Production Face Yoga activation pending. Full Diet & Nutrition implementation deferred until after production setup; keep Draft/unpublished. Standalone expert consultations remain separate.
 
 ## 3 Dec 2026 — Expert storefront (local preparation)
-ERP 4c856e4 removes fitness onboarding checks for active appointment members; PWA aa2ef62 preserves expert login destination and allows appointment-only journeys; build passed. Existing member booking UAT passed, Dashboard still triggers onboarding. Fresh registration regression and financial voucher inspection outstanding. Public catalogue and WordPress patches prepared, deployment not yet verified.
+ERP 4c856e4 removes fitness onboarding checks for active appointment members; PWA aa2ef62 preserves expert login destination and allows appointment-only journeys; build passed. Existing member booking UAT passed, Dashboard still triggers onboarding. Fresh registration regression passed subsequently; independent financial voucher inspection outstanding. Public catalogue and WordPress patches prepared, deployment not yet verified.
 
 ### 2026-12-03 — Book an Expert storefront local UAT
 
@@ -41,4 +41,3 @@ ERP 4c856e4 removes fitness onboarding checks for active appointment members; PW
 - Fresh registration from WordPress Book Now passed.
 - Expert storefront desktop visual verification passed.
 - Production deployment and live payment verification pending.
-

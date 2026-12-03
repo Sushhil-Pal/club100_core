@@ -111,7 +111,7 @@ sudo -u club100 wp --path="$WP_PATH" eval '$p=get_page_by_path("wellness/face-yo
 Only enable sales once operational readiness is confirmed. Production payment mode is still a separate launch gate.
 
 ## Expert storefront (prepared 3 Dec 2026; not deployed)
-Approved services: Dietician Consultation ₹499/30 min; Personal Fitness Coaching ₹499/30 min; Personal Yoga Session ₹699/45 min; Personal Face Yoga Session ₹499/30 min. Use `setup_expert_catalogue.py` and `assets/experts/images` from the repo. In Administrator console load the script with `exec(open(path).read())` at console top level (not inside a function), then run `setup_expert_catalogue(asset_dir, commit=False)` and after review `commit=True`. Site must be club100.local or club100. Simulation inserts and rolls back master records; no image files written. Do not run with unrelated pending transactions. Existing commercial conflicts stop rather than overwrite. Images verified by SHA-256. A failed commit may leave orphan physical images. No assignments, availability or payment settings copied. Assign actual qualified experts and configure weekly windows/exceptions separately. Website shows price for published active service but only enables booking when runtime and eligible expert permit; actual slot availability remains in PWA. WordPress uses existing four slugs, optional c100_erp_service_code metadata override.
+Approved services: Dietician Consultation ₹499/30 min; Personal Fitness Coaching ₹499/30 min; Personal Yoga Session ₹699/45 min; Personal Face Yoga Session ₹499/30 min. Use `setup_expert_catalogue.py` and `assets/experts/images` from the repo. In Administrator console load the script using the explicit shared namespace procedure documented below, then run `setup_expert_catalogue(asset_dir, commit=False)` and after review `commit=True`. Site must be club100.local or club100. Simulation inserts and rolls back master records; no image files written. Do not run with unrelated pending transactions. Existing commercial conflicts stop rather than overwrite. Images verified by SHA-256. A failed commit may leave orphan physical images. No assignments, availability or payment settings copied. Assign actual qualified experts and configure weekly windows/exceptions separately. Website shows price for published active service but only enables booking when runtime and eligible expert permit; actual slot availability remains in PWA. WordPress uses existing four slugs, optional c100_erp_service_code metadata override.
 
 ### Expert catalogue configuration — console execution
 
@@ -138,4 +138,3 @@ then repeat with commit=False to verify repeatability.
 
 Do not copy local test expert assignments or availability
 records into production.
-
