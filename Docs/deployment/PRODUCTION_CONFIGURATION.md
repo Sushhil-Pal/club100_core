@@ -109,3 +109,33 @@ WordPress production metadata (after theme deployment): from host shell with `WP
 sudo -u club100 wp --path="$WP_PATH" eval '$p=get_page_by_path("wellness/face-yoga"); if (!$p || $p->post_status!=="publish") { WP_CLI::error("Face Yoga page missing"); } update_post_meta($p->ID,"c100_erp_program_code","FACE-YOGA"); update_post_meta($p->ID,"c100_program_session_facts",implode("\n",["Live online sessions — from your home","3 sessions per week","30 minutes per session","Maximum 10 participants"])); WP_CLI::success("Face Yoga mapping saved: ".$p->ID);'
 ```
 Only enable sales once operational readiness is confirmed. Production payment mode is still a separate launch gate.
+
+## Expert storefront (prepared 3 Dec 2026; not deployed)
+Approved services: Dietician Consultation ₹499/30 min; Personal Fitness Coaching ₹499/30 min; Personal Yoga Session ₹699/45 min; Personal Face Yoga Session ₹499/30 min. Use `setup_expert_catalogue.py` and `assets/experts/images` from the repo. In Administrator console load the script with `exec(open(path).read())` at console top level (not inside a function), then run `setup_expert_catalogue(asset_dir, commit=False)` and after review `commit=True`. Site must be club100.local or club100. Simulation inserts and rolls back master records; no image files written. Do not run with unrelated pending transactions. Existing commercial conflicts stop rather than overwrite. Images verified by SHA-256. A failed commit may leave orphan physical images. No assignments, availability or payment settings copied. Assign actual qualified experts and configure weekly windows/exceptions separately. Website shows price for published active service but only enables booking when runtime and eligible expert permit; actual slot availability remains in PWA. WordPress uses existing four slugs, optional c100_erp_service_code metadata override.
+
+### Expert catalogue configuration — console execution
+
+When loading setup_expert_catalogue.py in the Frappe
+IPython console, use an explicit shared namespace.
+
+    ns = {"__name__": "expert_catalogue_setup"}
+
+    exec(
+        open(BASE + "/setup_expert_catalogue.py").read(),
+        ns,
+        ns
+    )
+
+    setup_expert_catalogue = ns["setup_expert_catalogue"]
+
+    setup_expert_catalogue(
+        BASE + "/assets/experts/images",
+        commit=False
+    )
+
+After successful simulation, repeat with commit=True,
+then repeat with commit=False to verify repeatability.
+
+Do not copy local test expert assignments or availability
+records into production.
+

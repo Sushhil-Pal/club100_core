@@ -21,3 +21,6 @@ Self prior values: production 10080, local 70 minutes; restore only if explicitl
 
 ## Face Yoga launch rollback
 For a commercial issue, disable new purchases on the Face Yoga Group offering and website/app publication as appropriate; preserve paid enrollments and renewal policy. Do not delete invoices, payments, programme or existing cohorts. Before any purchases, initial activation may be reversed to Draft/unpublished after removing or disabling the new offering; once paid memberships exist retain Active programme and operational access. Restore WordPress mapping metadata from its prechange values if required, and revert theme/backend commits using normal approved rollback procedure. Never restore entire database over later transactions merely to reverse publication.
+
+## Expert storefront rollback
+Restore prior WordPress theme commit first to hide new booking CTA. Revert public catalogue code through normal incremental image deployment if needed. Do not delete services, billing items or appointments with transaction history; unpublish service records to stop discovery after operational review. Preserve existing payment recovery and refund access. Review any physical orphan image files manually.

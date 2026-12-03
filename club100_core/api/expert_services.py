@@ -42,6 +42,30 @@ def member_services():
         result.append({'id':s.name,'name':s.service_name,'code':s.service_code,'category':s.category,'description':s.description,'imageUrl':_public_image(s.service_image),'durationMinutes':valid_duration(s.duration_minutes),'price':str(valid_price(s.price).quantize(__import__('decimal').Decimal('0.01'))),'experts':[{'id':e.name,'name':e.trainer_name,'imageUrl':_public_image(e.profile_photo)} for e in experts]})
     return {'version':1,'currency':'INR','bookingEnabled':_booking_enabled(),'services':result}
 
+@frappe.whitelist(allow_guest=True, methods=['GET'])
+def website_catalogue():
+    """Public commercial metadata only; slot discovery remains authenticated."""
+    from urllib.parse import quote
+    enabled = _booking_enabled()
+    result = []
+    fields = ['name','service_name','service_code','category','description','service_image',
+              'duration_minutes','price','billing_item','delivery_mode','status','publish_to_app']
+    for s in frappe.get_all(SERVICE, filters={'status':'Active','publish_to_website':1},
+                            fields=fields, order_by='service_name asc'):
+        try:
+            duration, price = valid_duration(s.duration_minutes), valid_price(s.price)
+        except ValueError:
+            continue
+        available = bool(enabled and _eligible(s) and _experts(s.name))
+        result.append({'id':s.name,'code':s.service_code,'name':s.service_name,
+                       'category':s.category,'description':s.description,
+                       'imageUrl':_public_image(s.service_image),'durationMinutes':duration,
+                       'price':format(price,'.2f'),'deliveryMode':s.delivery_mode,
+                       'bookingAvailable':available,
+                       'bookingPath':'/explore/experts/'+quote(s.name,safe='') if available else None})
+    return {'version':1,'channel':'website','currency':'INR','bookingEnabled':enabled,'services':result}
+
+
 def _booking_day(value, now):
     try:
         day=Date.fromisoformat(str(value))
