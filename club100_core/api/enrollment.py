@@ -351,7 +351,9 @@ def _clean_email(value):
 
 
 def _get_program(program_code):
-    if program_code not in PROGRAMS:
+    program_code = str(program_code or "").strip()
+
+    if not program_code:
         frappe.throw(
             "Invalid Club100 program."
         )

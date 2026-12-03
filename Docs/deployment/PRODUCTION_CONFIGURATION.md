@@ -100,3 +100,12 @@ setup_wellness_storefront(stage + "/wellness", commit=True)
 setup_wellness_storefront(stage + "/wellness", commit=False)
 ```
 Existing divergent programme records are rejected, including existing active local programmes; do not run against those to overwrite them. No application rebuild or migration. Verify drafts and public image integrity; no public commercial offering should be visible. Actual Frappe execution pending.
+
+## Face Yoga commercial activation (approved 3 Dec 2026)
+After deploying the dynamic ERP catalogue and enrollment code, and the dynamic WordPress wellness storefront, use `Docs/deployment/setup_face_yoga.py` from the production Administrator console. Stage the script via `dc cp` into a fresh container directory. Run `exec(compile(open('/tmp/club100-face-yoga/setup_face_yoga.py').read(), 'setup_face_yoga.py', 'exec'))`, then `setup_face_yoga(commit=False)` and, after reviewing success, `setup_face_yoga(commit=True)`. Use the matching actual staging path. This initial configuration rejects conflicting existing settings; after intentional commercial changes manage pricing in ERP rather than rerunning it. Simulation saves in a DB transaction then rolls back; no gateway calls intended. Group default prices 1299/1099/999/899 per month for 1/3/6/12 months respectively. Both channels enabled, new sales and renewals allowed. Do not change Group rates to adjust Face Yoga alone: use offering Custom Pricing. Set real cohorts manually with capacity 10, three 30-minute sessions/week, matching provider and meeting URL, qualified trainer, actual commencement. No local test data migration. Nutrition remains Draft/unpublished.
+
+WordPress production metadata (after theme deployment): from host shell with `WP_PATH=/home/club100/htdocs/club100.karpinfotech.com`, resolve published child page by path, not local ID:
+```bash
+sudo -u club100 wp --path="$WP_PATH" eval '$p=get_page_by_path("wellness/face-yoga"); if (!$p || $p->post_status!=="publish") { WP_CLI::error("Face Yoga page missing"); } update_post_meta($p->ID,"c100_erp_program_code","FACE-YOGA"); update_post_meta($p->ID,"c100_program_session_facts",implode("\n",["Live online sessions — from your home","3 sessions per week","30 minutes per session","Maximum 10 participants"])); WP_CLI::success("Face Yoga mapping saved: ".$p->ID);'
+```
+Only enable sales once operational readiness is confirmed. Production payment mode is still a separate launch gate.

@@ -60,3 +60,6 @@ sudo -u club100 git log -1 --oneline
 sudo -u club100 wp --path="$WP_PATH" cache flush
 ```
 Review status before pull; stop if tracked changes. Use repository owner, not root Git or global safe.directory bypass. Purge active page/CDN caches if applicable. Preserve database, plugins, Fluent Forms, existing page records and conditional free-trial overlay. New pages/templates may require explicit page setup. Do not import local WP database wholesale. Verify public site and registration links.
+
+## Face Yoga release sequence
+Deploy ERP catalogue/enrollment code using the verified compose image build/recreate process; confirm runtime source before activation. Deploy WordPress theme and page mapping with DB/theme backup. No PWA rebuild for this release. Apply Face Yoga commercial configuration only after verifying runtime and operational readiness. No schema change identified in the two ERP files. Keep live payment launch gate separate.

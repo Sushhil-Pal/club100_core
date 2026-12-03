@@ -12,3 +12,6 @@ This initial runbook is reconstructed from the deployment session and available 
 See [fitness storefront setup](PRODUCTION_CONFIGURATION.md#fitness-storefront-content-and-reassessment-applied-2-dec-2026-explore-verified) for the approved metadata, images and utility.
 
 See the wellness draft setup and Self workout configuration in [Configuration](PRODUCTION_CONFIGURATION.md). Canonical repository directory: `Docs/deployment/` (case-sensitive on Linux).
+
+## Face Yoga release
+`setup_face_yoga.py` configures the approved initial Group offering after the dynamic ERP catalogue code is deployed. See configuration, verification and rollback documents. Diet & Nutrition implementation deferred; do not rerun the wellness draft importer after Face Yoga activation.

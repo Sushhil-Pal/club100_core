@@ -18,3 +18,6 @@ Before import take a database/files backup and record prior storefront fields an
 
 ## Self grace and wellness drafts
 Self prior values: production 10080, local 70 minutes; restore only if explicitly approved through normal plan save and commit. Wellness setup creates unpublished drafts only; on failure DB rollback may leave physical files. Reconcile orphan assets manually. For committed drafts keep unpublished and correct through validated records; do not delete referenced programmes or shared files.
+
+## Face Yoga launch rollback
+For a commercial issue, disable new purchases on the Face Yoga Group offering and website/app publication as appropriate; preserve paid enrollments and renewal policy. Do not delete invoices, payments, programme or existing cohorts. Before any purchases, initial activation may be reversed to Draft/unpublished after removing or disabling the new offering; once paid memberships exist retain Active programme and operational access. Restore WordPress mapping metadata from its prechange values if required, and revert theme/backend commits using normal approved rollback procedure. Never restore entire database over later transactions merely to reverse publication.

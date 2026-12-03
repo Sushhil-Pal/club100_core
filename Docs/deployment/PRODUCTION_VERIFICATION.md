@@ -27,3 +27,6 @@ Confirm five active Fitness programmes ordered 10/20/30/40/50, all with three-mo
 
 ## Self and wellness verification
 Self plan 4 workouts/week and 60 minutes grace confirmed both sites. Test locked before start, available at start and through prescribed duration plus grace, expired immediately after. Video authorization boundary UAT pending. Wellness staging: verify two Draft records, publish_to_app=0, correct image URLs and checksums, no new offerings or public purchase paths; replay preflight should report existing matching drafts.
+
+## Face Yoga release smoke
+Verify running ERP code (not just host Git), public catalogue one FACE-YOGA Group offering with four approved totals 1299/3297/5994/10788; five fitness programmes unchanged, Diet & Nutrition absent. WordPress directory/detail show availability and dynamic pricing, Join Now routes to correct programme/plan, no Self trial. PWA Explore and checkout correct. Final live payment smoke, trainer visibility/join, attendance and capacity enforcement pending; verify onboarding commencement, no curriculum requirement, correct validity and accounting. Verify production trainer/cohort/session setup separately; never copy test cohort.

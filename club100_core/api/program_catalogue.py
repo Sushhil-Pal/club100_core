@@ -2,7 +2,6 @@
 import frappe
 from club100_core.api import program_pricing as pricing
 from club100_core.api.commerce_checkout import ONLINE_PLANS, _quote
-from club100_core.api.enrollment import PROGRAMS
 from club100_core.api.member import _get_current_member
 
 
@@ -28,8 +27,6 @@ def _build(channel, member=None):
             continue
         from club100_core.api.program_delivery import is_guided
         if is_guided(program.name) and plan.delivery_type != "Live Online":
-            continue
-        if channel == 'website' and program.program_code not in PROGRAMS:
             continue
         master = _attempt(lambda: pricing._unique('Club100 Program Offering',
             {'program': program.name, 'plan': plan.name}))
