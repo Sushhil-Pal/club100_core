@@ -7,3 +7,8 @@ Read in order: [Deployment](PRODUCTION_DEPLOYMENT.md), [Configuration](PRODUCTIO
 Each feature PR must update the applicable deployment commands, schema and data dependencies, configuration keys/defaults, setup ordering, verification, rollback and deferred work. Keep code and documentation together. Record actual production results and commit IDs after deployment. Never store credentials, customer records or production database dumps in Git. Distinguish deployed, configured, verified and commercially live. New configuration must be repeatable and validated; migration alone does not populate business data.
 
 This initial runbook is reconstructed from the deployment session and available ERP source snapshot. It is not a certified fresh-server installation guide. Verify compose build procedure, backups and actual Nginx document roots before a future release. Do not overwrite existing repository documentation without reviewing it.
+
+## Reusable storefront assets
+See [fitness storefront setup](PRODUCTION_CONFIGURATION.md#fitness-storefront-content-and-reassessment-applied-2-dec-2026-explore-verified) for the approved metadata, images and utility.
+
+See the wellness draft setup and Self workout configuration in [Configuration](PRODUCTION_CONFIGURATION.md). Canonical repository directory: `Docs/deployment/` (case-sensitive on Linux).

@@ -36,8 +36,67 @@ Cutover timestamp is historical baseline, not a universal default: set intention
 Production currently Razorpay test mode. Appointment runtime rejects it: access true, checkout/recovery false, gateway mode invalid. Set approved live mode, matching live keys and webhook secret through secure configuration at launch; verify webhook and actual payment/recovery, no secrets in console output or Git. Website membership catalogue availability does not prove payment readiness. Verify membership gateway separately. GST initial policy 5% configurable and invoice-time snapshot; jurisdiction split and CA confirmation outstanding. Verify actual tax template and account configuration before charging customers. Trainer-led validity starts on actual training commencement after manual onboarding; Self policy unchanged.
 
 ## Outstanding business configuration
-- Fitness storefront summary/about/audience/benefits/category/order; upload actual images to production and verify URLs, not local `/files/` references. Existing programme codes preserved.
-- Review reassessment interval (local 3 months, prod 0). Self workout access: prod 10080 minutes vs local 70; confirm intended scheduled window before changing, do not assume local value is final. Verify curriculum and workout content.
+- Fitness storefront import committed and Explore visually verified on 2 Dec; individual detail/navigation smoke pending.
+- Reassessment interval set to 3 months on five fitness programmes. Self workout grace set to 60 minutes in both environments; verify curriculum and access boundaries.
 - Specialized wellness programmes, approved pricing, publication and related programme recommendations. Do not import legacy drafts or test prices.
 - Expert service catalogue, qualified trainer assignments and availability, actual pricing and meeting workflow. Production initially had zero service/assignment/availability/appointment records.
 - Live payment, refund approval, final production customer journey and operational readiness.
+
+## Fitness storefront content and reassessment (applied 2 Dec 2026; Explore verified)
+Requires the five existing active fitness programmes and approved standard catalogue. Use the checked-in `assets/fitness/programme_content.json` and five WebP images; SHA-256 hashes are validated. Only storefront category/order/summary/about/audience/benefits/image and reassessment interval (3 months) are changed. Existing nonblank conflicting values stop the import. Do not change programme codes, pricing, plans, related programmes or delivery settings.
+
+After committing the bundle locally, pull the approved documentation commit on the production host. From `/opt/Club100/backend`:
+```bash
+cd /opt/Club100/backend
+cd club100_core
+git pull --ff-only origin main
+cd ..
+dc() { docker compose --env-file .env -f club100_core/deploy/club100-compose-prod.yml "$@"; }
+dc exec backend mkdir -p /tmp/club100-fitness-config
+dc cp club100_core/Docs/deployment/setup_fitness_storefront.py backend:/tmp/club100-fitness-config/setup_fitness_storefront.py
+dc cp club100_core/Docs/deployment/assets/fitness backend:/tmp/club100-fitness-config/fitness
+dc exec backend bench --site club100 console
+```
+Verify clean Git status and approved target commit before pulling; take verified DB/files backup first. Use a fresh temporary directory if the destination already exists (avoid nested directory copies). No image rebuild or migration is required for this documentation/data-only release.
+In Administrator console:
+```python
+exec(compile(open("/tmp/club100-fitness-config/setup_fitness_storefront.py").read(), "setup_fitness_storefront.py", "exec"))
+setup_fitness_storefront("/tmp/club100-fitness-config/fitness", commit=False)
+# After reviewing the five validated records:
+setup_fitness_storefront("/tmp/club100-fitness-config/fitness", commit=True)
+setup_fitness_storefront("/tmp/club100-fitness-config/fitness", commit=False)
+```
+Preflight does not upload files or save documents; normal Frappe File creation and document validation occur on commit. Database rollback cannot guarantee removal of physical files after upload failure; inspect conflicts and orphan assets rather than deleting shared files. Verify the five actual public URLs and PWA Explore/detail pages. Record results in release history after execution. Preserve site-specific files and credentials outside Git.
+
+## Self workout access configuration
+Confirmed 2 Dec 2026: local and production Self plan have four workouts/week and 60 minutes grace (previous values 70 and 10080 respectively). Existing code computes expiry as prescribed duration plus grace; start and expiry timestamps inclusive. For fresh production setup, in Administrator bench console:
+```python
+plan = frappe.get_doc("Club100 Plan", "Self")
+assert plan.plan_code == "self"
+assert plan.self_workouts_per_week == 4
+plan.workout_access_after_minutes = 60
+plan.save()
+frappe.db.commit()
+```
+Do not rerun broad plan initialization just to change grace. Verify access boundaries in final UAT.
+
+## Wellness draft storefront setup
+Two approved content exports are staged as Draft, publish_to_app=0, without offerings, pricing, related programme mappings or trainer assignments. Commercial rates and launch approval pending. Use a fresh staging directory and verified DB/files backup. From `/opt/Club100/backend`, with `dc` defined above:
+```bash
+STAGE="/tmp/club100-wellness-config-$(date +%Y%m%d-%H%M%S)"
+dc exec backend mkdir -p "$STAGE"
+dc cp club100_core/Docs/deployment/setup_wellness_storefront.py "backend:$STAGE/setup_wellness_storefront.py"
+dc cp club100_core/Docs/deployment/assets/wellness "backend:$STAGE/wellness"
+dc exec backend ls -R "$STAGE"
+echo "$STAGE"
+dc exec backend bench --site club100 console
+```
+In Administrator console use the actual printed stage path as `stage`:
+```python
+exec(compile(open(stage + "/setup_wellness_storefront.py").read(), "setup_wellness_storefront.py", "exec"))
+setup_wellness_storefront(stage + "/wellness", commit=False)
+# Review successful preflight before committing:
+setup_wellness_storefront(stage + "/wellness", commit=True)
+setup_wellness_storefront(stage + "/wellness", commit=False)
+```
+Existing divergent programme records are rejected, including existing active local programmes; do not run against those to overwrite them. No application rebuild or migration. Verify drafts and public image integrity; no public commercial offering should be visible. Actual Frappe execution pending.

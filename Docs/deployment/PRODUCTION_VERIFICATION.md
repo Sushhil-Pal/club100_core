@@ -21,3 +21,9 @@ Login/logout, dashboard, Explore, pricing, free trial, membership selection, sch
 
 ## Release gates
 Production catalogue and Everyday Fitness rendering verified 2 Dec. Join page and wider browser flows still pending. npm production audit 0, dev audit 4 moderate, lint 22 warnings/0 errors locally. Dedicated concurrency, signed webhook replay, email/trainer notification work not proven in production. Refund posting approval and live payments pending. Document outcomes before commercial go-live.
+
+## Fitness storefront verification (Explore passed; detail smoke pending)
+Confirm five active Fitness programmes ordered 10/20/30/40/50, all with three-month reassessment intervals, approved text and public image URLs. Check each URL returns an image and all five PWA Explore cards/detail pages render correctly. Recheck catalogue pricing and 23 available combinations. Record actual results; successful preflight is not production verification.
+
+## Self and wellness verification
+Self plan 4 workouts/week and 60 minutes grace confirmed both sites. Test locked before start, available at start and through prescribed duration plus grace, expired immediately after. Video authorization boundary UAT pending. Wellness staging: verify two Draft records, publish_to_app=0, correct image URLs and checksums, no new offerings or public purchase paths; replay preflight should report existing matching drafts.

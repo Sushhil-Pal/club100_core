@@ -12,3 +12,9 @@ Pending: programme content/images, reassessment and Self access settings, wellne
 
 ## Future entry template
 Date / release owner / component commits / previous commits / migration / business data / site config / backup evidence / deployment steps / verification evidence / rollback / known issues and deferred work / commercial status.
+
+## 2026-12-02 — fitness storefront configuration bundle prepared
+Five local programme records exported with original WebP files and verified SHA-256 hashes. Added scoped storefront/reassessment utility and deployment instructions. Production import and browser verification pending; record actual commit and results after execution.
+
+## 2026-12-02 — fitness storefront and Self configuration applied
+Production Git 13e1238; DB/config/public/private backup completed 22:35 IST, prefix 20261202_223458. Five fitness records committed; Explore screenshot verified all five images, pricing and plan availability. Detail/navigation smoke and direct HTTP checks not evidenced. Three-month reassessment configured. Self grace saved at 60 minutes on both sites, four workouts/week unchanged. Corrected Linux path capitalization. Wellness draft bundle prepared; actual import and commercial approval pending.

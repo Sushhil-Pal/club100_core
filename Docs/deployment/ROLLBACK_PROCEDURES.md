@@ -12,3 +12,9 @@ Use previous compatible theme commit or reviewed revert, preserving DB and plugi
 
 ## Catalogue and configuration
 Simulation rolls back uncommitted inserts. Committed business data should be corrected through validated documents, not blind deletes. Before changing publication/purchase flags or prices, verify existing enrollment references and frozen checkout contracts. No retroactive price changes. Preserve prior values and notification cutover. Gateway changes require coordinated credential/webhook and pending-payment reconciliation; never simply change live/test mode alone.
+
+## Fitness storefront configuration
+Before import take a database/files backup and record prior storefront fields and reassessment intervals. If committed content needs reversal, restore approved previous field values through normal validation; do not restore interval zero on a programme with reassessment enabled without resolving validation. Do not delete shared File records or physical images. Failed imports roll back DB changes but may leave physical files; inspect and reconcile orphan files manually.
+
+## Self grace and wellness drafts
+Self prior values: production 10080, local 70 minutes; restore only if explicitly approved through normal plan save and commit. Wellness setup creates unpublished drafts only; on failure DB rollback may leave physical files. Reconcile orphan assets manually. For committed drafts keep unpublished and correct through validated records; do not delete referenced programmes or shared files.
