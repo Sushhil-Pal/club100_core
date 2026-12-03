@@ -386,8 +386,8 @@ def create_checkout(appointment_id,wallet_requested='0.00'):
             return {**_result(doc),'message':'Existing payment requires verification. Do not pay again.'}
         try:
             check_order(order,payload,doc.payment_order_id)
-            if member.status!='Active' or member.onboarding_status!='Completed':
-                raise ValueError('Complete your member profile first.')
+            if member.status!='Active':
+                raise ValueError('Your Club100 account is not active.')
             _slot_still_valid(doc,expert)
             acfg=_accounting_config(doc,s)
             allocations=_allocation_rows(doc,s,('Reserved',))
@@ -398,8 +398,8 @@ def create_checkout(appointment_id,wallet_requested='0.00'):
     if doc.status!='Held':
         return {**_result(doc),'message':'Existing appointment is no longer available for a new payment.'}
     try:
-        if member.status!='Active' or member.onboarding_status!='Completed':
-            raise ValueError('Complete your member profile first.')
+        if member.status!='Active':
+            raise ValueError('Your Club100 account is not active.')
         _slot_still_valid(doc,expert)
         if not frappe.db.sql('SELECT name FROM `tabClub100 Expert Service Assignment` WHERE expert_service=%s AND trainer=%s AND enabled=1 FOR UPDATE',(doc.expert_service,doc.trainer)):
             raise ValueError('Expert assignment is no longer available')

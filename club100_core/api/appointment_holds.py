@@ -31,8 +31,8 @@ def _result(doc):
 def reserve_slot(service, trainer, date, start_time, expected_price):
     runtime.require_checkout()
     profile=_get_current_member()
-    if profile.status!='Active' or profile.onboarding_status!='Completed':
-        frappe.throw('Complete your member profile first.')
+    if profile.status!='Active':
+        frappe.throw('Your Club100 account is not active.')
     member=profile.name
     try:
         day=Date.fromisoformat(str(date)); start=seconds(start_time); expected=valid_price(expected_price)

@@ -40,8 +40,8 @@ def checkout_quote(appointment_id, wallet_requested='0.00'):
          'amount_payable','currency','billing_item','status','hold_expires_at'], as_dict=True)
     if not doc:
         frappe.throw('Appointment not available.', frappe.PermissionError)
-    if member.status != 'Active' or member.onboarding_status != 'Completed':
-        frappe.throw('Complete your member profile first.')
+    if member.status != 'Active':
+        frappe.throw('Your Club100 account is not active.')
     now = now_datetime()
     if doc.status != 'Held' or get_datetime(doc.hold_expires_at) <= now or datetime.combine(getdate(doc.appointment_date), time()) + timedelta(seconds=seconds(doc.start_time)) <= now:
         frappe.throw('Appointment hold is no longer active.')
